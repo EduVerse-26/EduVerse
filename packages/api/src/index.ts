@@ -35,39 +35,28 @@ import {
 
 let currentUser: User | null = null;
 
-export async function login(credentials: LoginCredentials): Promise<ApiResponse<AuthSession>> {
-  await delay(API_DELAY_MS);
-  const user = mockUsers.find(u => u.email === credentials.email);
-  if (!user) {
-    return { data: null as unknown as AuthSession, success: false, error: 'Invalid email or password' };
-  }
-  currentUser = user;
+export async function login(_credentials: LoginCredentials): Promise<ApiResponse<AuthSession>> {
   return {
-    data: { user, token: `mock-token-${user.id}`, expiresAt: new Date(Date.now() + 86400000).toISOString() },
-    success: true,
+    data: null as unknown as AuthSession,
+    success: false,
+    error: 'Demo logins are disabled. Please sign in with registered credentials.',
   };
 }
 
 export async function logout(): Promise<void> {
-  await delay(200);
+  await delay(100);
   currentUser = null;
 }
 
 export async function getCurrentUser(): Promise<User | null> {
-  await delay(100);
   return currentUser;
 }
 
-export async function switchRole(role: UserRole): Promise<ApiResponse<AuthSession>> {
-  await delay(API_DELAY_MS);
-  const user = mockUsers.find(u => u.role === role);
-  if (!user) {
-    return { data: null as unknown as AuthSession, success: false, error: 'No user found for role' };
-  }
-  currentUser = user;
+export async function switchRole(_role: UserRole): Promise<ApiResponse<AuthSession>> {
   return {
-    data: { user, token: `mock-token-${user.id}`, expiresAt: new Date(Date.now() + 86400000).toISOString() },
-    success: true,
+    data: null as unknown as AuthSession,
+    success: false,
+    error: 'Demo role switching is disabled.',
   };
 }
 
@@ -224,7 +213,12 @@ export async function getCourseAllocations(departmentId?: string): Promise<Cours
 
 export async function getTimetable(batch?: string, section?: string): Promise<WeeklyTimetable> {
   await delay(API_DELAY_MS);
-  return { batch: batch || '2024', section: section || 'A', semester: 3, slots: [...mockTimetableSlots] };
+  const b = batch || '2024';
+  const s = section || 'A';
+  const filtered = mockTimetableSlots.filter(slot =>
+    slot.batch === b && slot.section === s
+  );
+  return { batch: b, section: s, semester: 3, slots: [...filtered] };
 }
 
 export async function getFacultyTimetable(facultyId: string): Promise<TimetableSlot[]> {
@@ -238,6 +232,43 @@ export async function updateTimetableSlot(slotId: string, updates: Partial<Timet
   if (idx === -1) return { data: null as unknown as TimetableSlot, success: false, error: 'Slot not found' };
   mockTimetableSlots[idx] = { ...mockTimetableSlots[idx], ...updates };
   return { data: mockTimetableSlots[idx], success: true };
+}
+
+export async function createTimetableSlot(slot: Omit<TimetableSlot, 'id'>): Promise<ApiResponse<TimetableSlot>> {
+  await delay(API_DELAY_MS);
+  const newSlot: TimetableSlot = { id: generateId(), ...slot } as TimetableSlot;
+  mockTimetableSlots.push(newSlot);
+  return { data: newSlot, success: true };
+}
+
+export async function deleteTimetableSlot(slotId: string): Promise<ApiResponse<void>> {
+  await delay(API_DELAY_MS);
+  const idx = mockTimetableSlots.findIndex(s => s.id === slotId);
+  if (idx === -1) return { data: undefined as unknown as void, success: false, error: 'Slot not found' };
+  mockTimetableSlots.splice(idx, 1);
+  return { data: undefined as unknown as void, success: true };
+}
+
+export async function bulkImportTimetableSlots(
+  batch: string,
+  section: string,
+  slots: Omit<TimetableSlot, 'id'>[]
+): Promise<ApiResponse<TimetableSlot[]>> {
+  await delay(API_DELAY_MS);
+  // Clear existing slots for this batch & section
+  for (let i = mockTimetableSlots.length - 1; i >= 0; i--) {
+    if (mockTimetableSlots[i].batch === batch && mockTimetableSlots[i].section === section) {
+      mockTimetableSlots.splice(i, 1);
+    }
+  }
+  const created: TimetableSlot[] = slots.map(s => ({
+    ...s,
+    id: generateId(),
+    batch,
+    section,
+  } as TimetableSlot));
+  mockTimetableSlots.push(...created);
+  return { data: created, success: true };
 }
 
 // ============================================================
@@ -286,27 +317,141 @@ export async function getStudentAttendance(studentId: string): Promise<StudentAt
 // Resources API
 // ============================================================
 
-export async function getResources(courseId?: string): Promise<LearningResource[]> {
+const isClientEnvironment = (): boolean => {
+  return typeof globalThis !== 'undefined' && 'window' in (globalThis as any);
+};
+
+/** Bearer header with the signed-in user's access token (stored by the web app's auth context). */
+function authHeaders(): Record<string, string> {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('eduverse_session') : null;
+    const token = raw ? JSON.parse(raw)?.token : '';
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
+export interface ResourceListResult {
+  data: LearningResource[];
+  /** For students: the year/section the server filtered by (from their profile). */
+  viewer?: { academicYear?: number; section?: string };
+  error?: string;
+}
+
+/**
+ * Lists resources visible to the signed-in user. Students automatically receive only
+ * resources for their own year / section; staff can filter by academicYear / section.
+ */
+export async function listResources(filters: {
+  courseId?: string;
+  search?: string;
+  type?: string;
+  academicYear?: number;
+  section?: string;
+} = {}): Promise<ResourceListResult> {
+  const params = new URLSearchParams();
+  if (filters.courseId && filters.courseId !== 'all') params.set('courseId', filters.courseId);
+  if (filters.type && filters.type !== 'all') params.set('type', filters.type);
+  if (filters.search) params.set('search', filters.search);
+  if (filters.academicYear) params.set('academicYear', String(filters.academicYear));
+  if (filters.section && filters.section !== 'all') params.set('section', filters.section);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+
+  try {
+    const res = await fetch(`/api/resources${qs}`, { headers: authHeaders() });
+    const json: any = await res.json().catch(() => null);
+    if (res.ok && json?.success && Array.isArray(json?.data)) return { data: json.data, viewer: json.viewer };
+    return { data: [], error: json?.error || `Failed to load resources (${res.status})` };
+  } catch (err: any) {
+    return { data: [], error: err?.message || 'Failed to load resources' };
+  }
+}
+
+export async function getResources(courseId?: string, search?: string, type?: string): Promise<LearningResource[]> {
+  if (isClientEnvironment()) {
+    return (await listResources({ courseId, search, type })).data;
+  }
+
   await delay(API_DELAY_MS);
   let list = [...mockResources];
-  if (courseId) list = list.filter(r => r.courseId === courseId);
+  if (courseId && courseId !== 'all') list = list.filter(r => r.courseId === courseId);
+  if (type && type !== 'all') list = list.filter(r => r.type === type);
+  if (search) {
+    const q = search.toLowerCase();
+    list = list.filter(r => r.title.toLowerCase().includes(q) || (r.description && r.description.toLowerCase().includes(q)));
+  }
   return list;
 }
 
+export async function uploadResourceFile(formData: any): Promise<ApiResponse<LearningResource>> {
+  if (isClientEnvironment()) {
+    try {
+      const res = await fetch('/api/resources', {
+        method: 'POST',
+        body: formData,
+        headers: authHeaders(),
+      });
+      const json: any = await res.json();
+      if (json?.success && json?.data) {
+        return { data: json.data, success: true };
+      }
+      return { data: null as unknown as LearningResource, success: false, error: json?.error || 'Upload failed' };
+    } catch (err: any) {
+      return { data: null as unknown as LearningResource, success: false, error: err?.message || 'Upload request failed' };
+    }
+  }
+
+  return uploadResource({
+    title: formData?.get?.('title') || 'Untitled',
+    description: formData?.get?.('description') || '',
+  });
+}
+
 export async function uploadResource(data: Partial<LearningResource>): Promise<ApiResponse<LearningResource>> {
-  await delay(1500);
+  await delay(1000);
   const resource: LearningResource = {
-    id: generateId(), title: data.title || 'Untitled', description: data.description,
-    courseId: data.courseId || '', courseName: data.courseName || '',
-    type: data.type || 'document', fileName: data.fileName, fileSize: data.fileSize,
-    uploadedBy: currentUser?.id || '', uploadedByName: currentUser?.name || '',
-    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    id: generateId(),
+    title: data.title || 'Untitled',
+    description: data.description,
+    courseId: data.courseId || '',
+    courseName: data.courseName || '',
+    courseCode: data.courseCode || '',
+    type: data.type || 'document',
+    fileName: data.fileName,
+    fileSize: data.fileSize,
+    fileUrl: data.fileUrl || '',
+    fileKey: data.fileKey || '',
+    storageProvider: data.storageProvider || 'cloudflare-r2',
+    uploadedBy: currentUser?.id || 'faculty-1',
+    uploadedByName: currentUser?.name || 'Faculty Member',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   };
-  mockResources.push(resource);
+  mockResources.unshift(resource);
   return { data: resource, success: true };
 }
 
-export async function deleteResource(id: string): Promise<ApiResponse<void>> {
+export async function deleteResource(id: string, fileKey?: string): Promise<ApiResponse<void>> {
+  if (isClientEnvironment()) {
+    try {
+      const qs = fileKey ? `?id=${encodeURIComponent(id)}&fileKey=${encodeURIComponent(fileKey)}` : `?id=${encodeURIComponent(id)}`;
+      const res = await fetch(`/api/resources${qs}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+      });
+      const json: any = await res.json();
+      if (json?.success) {
+        const idx = mockResources.findIndex(r => r.id === id);
+        if (idx !== -1) mockResources.splice(idx, 1);
+        return { data: undefined as unknown as void, success: true };
+      }
+      return { data: undefined as unknown as void, success: false, error: json?.error || 'Delete failed' };
+    } catch (err: any) {
+      return { data: undefined as unknown as void, success: false, error: err?.message };
+    }
+  }
+
   await delay(API_DELAY_MS);
   const idx = mockResources.findIndex(r => r.id === id);
   if (idx !== -1) mockResources.splice(idx, 1);
@@ -683,5 +828,7 @@ export async function deleteUser(id: string): Promise<ApiResponse<void>> {
   return { data: undefined as unknown as void, success: true };
 }
 
-// Export Supabase Admin API 
+// Export Supabase Admin API and client utilities
 export * from './admin-api';
+export * from './supabase';
+export * from './local-accounts';

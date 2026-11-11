@@ -10,14 +10,8 @@ import { useAuth } from '@/lib/auth-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { GraduationCap, Eye, EyeOff, ArrowRight, Sparkles, CheckCircle2 } from 'lucide-react';
+import { GraduationCap, Eye, EyeOff, ArrowRight, Sparkles, CheckCircle2, Shield } from 'lucide-react';
 import { toast } from 'sonner';
-
-const DEMO_ACCOUNTS = [
-  { email: 'hod.cs@eduverse.edu', password: 'password', role: 'hod' as const, label: 'HOD', icon: '📋' },
-  { email: 'faculty1@eduverse.edu', password: 'password', role: 'faculty' as const, label: 'Faculty', icon: '👨‍🏫' },
-  { email: 'student1@eduverse.edu', password: 'password', role: 'student' as const, label: 'Student', icon: '🎓' },
-];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -25,11 +19,11 @@ export default function LoginPage() {
   const currentRole = (params.role as string) || 'student';
   const roleTitle = currentRole.charAt(0).toUpperCase() + currentRole.slice(1);
   
-  const { login, switchRole } = useAuth();
+  const { login } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { register, handleSubmit, formState: { errors }, setValue } = useForm<LoginFormData>({
+  const { register, handleSubmit, formState: { errors } } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
   });
 
@@ -38,195 +32,158 @@ export default function LoginPage() {
     try {
       const result = await login(data.email, data.password, currentRole);
       if (result.success) {
+        if (result.user?.mustChangePassword) {
+          toast.info('First-time login detected: Please set your permanent password.');
+          router.push(`/${currentRole}/change-password`);
+          return;
+        }
         toast.success(`Welcome to EduVerse ${roleTitle} Portal!`);
         router.push(ROLE_DASHBOARD_PATHS[currentRole as keyof typeof ROLE_DASHBOARD_PATHS] || '/student');
       } else {
-        toast.error(result.error || 'Login failed');
+        toast.error(result.error || 'Login failed. Please verify your credentials.');
       }
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const quickLogin = async (role: typeof DEMO_ACCOUNTS[0]) => {
-    setIsSubmitting(true);
-    try {
-      await switchRole(role.role);
-      toast.success(`Signed in as ${role.label}`);
-      router.push(ROLE_DASHBOARD_PATHS[role.role]);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-background text-foreground selection:bg-primary/10 selection:text-primary">
-      {/* Left Panel - Chic SaaS Brand Showcase */}
-      <div className="hidden lg:flex lg:w-1/2 relative flex-col justify-between p-12 bg-[#0B0F19] text-white border-r border-slate-800/80 overflow-hidden">
-        {/* Subtle geometric background decoration */}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.15),_transparent_40%)] pointer-events-none" />
-        <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-        
-        {/* Top brand header */}
+    <div className="min-h-screen flex flex-col lg:flex-row gap-6 p-4 sm:p-6 bg-background text-foreground">
+      {/* Showcase panel */}
+      <div className="hidden lg:flex lg:w-1/2 relative flex-col justify-between p-12 rounded-[32px] bg-card shadow-raised-lg overflow-hidden">
+        {/* Soft clay shapes */}
+        <div className="pointer-events-none absolute -top-24 -right-20 w-[420px] h-[420px] rounded-full bg-[radial-gradient(circle_at_35%_35%,#b9abe2_0%,#716be3_45%,#3049ee_100%)] opacity-90 shadow-raised-lg" />
+        <div className="pointer-events-none absolute top-40 right-56 w-28 h-28 rounded-full bg-card shadow-raised" />
+        <div className="pointer-events-none absolute -bottom-16 right-10 w-56 h-56 rounded-[48px] rotate-12 bg-background shadow-inset" />
+
         <div className="relative z-10 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-bold shadow-md shadow-primary/30">
+          <div className="w-11 h-11 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shadow-accent">
             <GraduationCap className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-white leading-none">EduVerse</h1>
-            <p className="text-[11px] font-medium tracking-wider uppercase text-slate-400 mt-1">Unified Campus OS</p>
+            <h1 className="text-xl font-semibold tracking-[-0.045em] leading-none">EduVerse</h1>
+            <p className="font-mono text-[10px] tracking-wider uppercase text-muted-foreground mt-1.5">Unified Campus OS</p>
           </div>
         </div>
 
-        {/* Center editorial message */}
         <div className="relative z-10 my-auto py-12 max-w-lg">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-400/20 text-blue-400 text-xs font-semibold mb-6">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-background shadow-inset-sm text-primary text-xs font-medium mb-7">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Next-Gen Academic Management</span>
+            <span>Next-gen academic management</span>
           </div>
-
-          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight mb-4">
-            Unified workspace for modern campus administration.
+          <h2 className="text-5xl font-semibold tracking-[-0.06em] leading-[1.02] mb-5">
+            One calm workspace for your whole campus.
           </h2>
-          
-          <p className="text-slate-400 text-base leading-relaxed mb-8">
-            Effortlessly coordinate curriculum, automated attendance, coding assessments, student counseling, and department analytics in a clean, unified interface.
+          <p className="text-muted-foreground text-base leading-relaxed mb-9 max-w-md">
+            Attendance, timetables, assessments, counselling and meetings, together in one place for admins, HODs, faculty and students.
           </p>
-
-          <div className="grid grid-cols-2 gap-3">
-            {[
-              'Real-Time Attendance',
-              'Monaco Coding IDE',
-              'Course Management',
-              'Student Counseling',
-            ].map((feature) => (
-              <div key={feature} className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-800/50 border border-slate-700/60 text-slate-300 text-xs font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+          <div className="grid grid-cols-2 gap-3.5">
+            {['Real-time attendance', 'Coding exams', 'Course management', 'Student counselling'].map((feature) => (
+              <div key={feature} className="flex items-center gap-2.5 px-4 py-3 rounded-full bg-card shadow-raised-sm text-sm font-medium">
+                <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
                 <span>{feature}</span>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Footer info */}
-        <div className="relative z-10 flex items-center justify-between text-xs text-slate-500 border-t border-slate-800/80 pt-6">
-          <p>© {new Date().getFullYear()} EduVerse Platform Inc.</p>
-          <p className="text-slate-400">Project Management Edition</p>
+        <div className="relative z-10 flex items-center justify-between font-mono text-[11px] text-muted-foreground">
+          <p>© {new Date().getFullYear()} EduVerse</p>
+          <p>Higher education suite</p>
         </div>
       </div>
 
-      {/* Right Panel - Clean Minimal Login Form */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-12">
-        <div className="w-full max-w-md space-y-6">
-          {/* Mobile Logo */}
-          <div className="lg:hidden flex items-center gap-3 justify-center mb-6">
-            <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-bold shadow-md shadow-primary/20">
+      {/* Sign-in */}
+      <div className="flex-1 flex items-center justify-center py-6 sm:p-6">
+        <div className="w-full max-w-md space-y-7">
+          <div className="lg:hidden flex items-center gap-3 justify-center">
+            <div className="w-11 h-11 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shadow-accent">
               <GraduationCap className="w-6 h-6" />
             </div>
             <div>
-              <span className="text-xl font-bold tracking-tight text-foreground">EduVerse</span>
-              <p className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">Campus OS</p>
+              <span className="text-xl font-semibold tracking-[-0.045em]">EduVerse</span>
+              <p className="font-mono text-[10px] uppercase text-muted-foreground tracking-wider">Campus OS</p>
             </div>
           </div>
 
           <div className="text-center lg:text-left">
-            <h2 className="text-2xl font-bold tracking-tight text-foreground">Sign in to EduVerse</h2>
-            <p className="text-sm text-muted-foreground mt-1">{roleTitle} Portal - Enter your credentials to continue.</p>
+            <h2 className="text-3xl font-semibold tracking-[-0.05em]">Sign in to EduVerse</h2>
+            <p className="text-sm text-muted-foreground mt-2">Choose your portal and enter your credentials.</p>
           </div>
 
-          {/* Quick Access - Demo Roles */}
-          <div className="space-y-2.5">
-            <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wider">Quick Demo Access</p>
-            <div className="grid grid-cols-2 gap-2.5">
-              {DEMO_ACCOUNTS.filter(a => a.role === currentRole).map((account) => (
-                <button
-                  key={account.role}
-                  type="button"
-                  className="p-3 text-left rounded-xl border border-border/70 bg-card hover:border-primary/50 hover:bg-muted/40 transition-all duration-150 shadow-xs flex flex-col justify-between group col-span-2"
-                  onClick={() => quickLogin(account)}
-                  disabled={isSubmitting}
-                >
-                  <div className="flex items-center justify-between w-full mb-1">
-                    <span className="text-base">{account.icon}</span>
-                    <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-muted/60 text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 transition-colors">
-                      Demo Login
-                    </span>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-foreground group-hover:text-primary transition-colors">{account.label} Access</p>
-                    <p className="text-[10px] text-muted-foreground truncate w-full mt-0.5">{account.email}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="relative py-1">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-border/70" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-background px-3 text-muted-foreground font-medium">or continue with email</span>
-            </div>
-          </div>
-
-          {/* Login Form */}
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="email" className="text-xs font-semibold text-foreground">Email Address</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="your.email@eduverse.edu"
-                {...register('email')}
-                className={`h-10 rounded-xl border-border/80 text-sm shadow-xs ${errors.email ? 'border-destructive' : ''}`}
-              />
-              {errors.email && (
-                <p className="text-xs text-destructive mt-1">{errors.email.message}</p>
-              )}
+          <div className="rounded-[28px] bg-card shadow-raised p-6 sm:p-7 space-y-5">
+            <div className="grid grid-cols-4 gap-1 p-1 rounded-full bg-background shadow-inset">
+              {ROLES.map((role) => {
+                const isActive = role.value === currentRole;
+                return (
+                  <button
+                    key={role.value}
+                    type="button"
+                    onClick={() => router.push(`/${role.value}/login`)}
+                    className={`py-2 px-1.5 text-xs font-medium rounded-full transition-all text-center ${
+                      isActive ? 'bg-card text-primary font-semibold shadow-raised-sm' : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {role.label}
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="password" className="text-xs font-semibold text-foreground">Password</Label>
-              <div className="relative">
+            <div className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-background shadow-inset-sm text-xs text-muted-foreground">
+              <Shield className="w-4 h-4 text-primary shrink-0" />
+              <span>Signing in to the <strong className="text-foreground">{roleTitle} portal</strong>. Access is role-based.</span>
+            </div>
+
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="email" className="text-xs font-semibold pl-1">Email address</Label>
                 <Input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter your password"
-                  {...register('password')}
-                  className={`h-10 rounded-xl border-border/80 text-sm shadow-xs pr-10 ${errors.password ? 'border-destructive' : ''}`}
+                  id="email"
+                  type="email"
+                  placeholder="name@eduverse.edu"
+                  {...register('email')}
+                  className={`h-11 ${errors.email ? 'ring-2 ring-destructive/40' : ''}`}
+                  autoComplete="email"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
+                {errors.email && <p className="text-xs text-destructive mt-1 pl-1">{errors.email.message}</p>}
               </div>
-              {errors.password && (
-                <p className="text-xs text-destructive mt-1">{errors.password.message}</p>
-              )}
-            </div>
 
-            <Button
-              type="submit"
-              className="w-full h-10 rounded-xl text-sm font-semibold shadow-xs"
-              disabled={isSubmitting}
-            >
-              {isSubmitting ? (
-                <div className="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
-              ) : (
-                <div className="flex items-center justify-center gap-2">
-                  <span>Sign In</span>
-                  <ArrowRight className="w-4 h-4" />
+              <div className="space-y-1.5">
+                <Label htmlFor="password" className="text-xs font-semibold pl-1">Password</Label>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Enter your password"
+                    {...register('password')}
+                    className={`h-11 pr-11 ${errors.password ? 'ring-2 ring-destructive/40' : ''}`}
+                    autoComplete="current-password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
-              )}
-            </Button>
-          </form>
+                {errors.password && <p className="text-xs text-destructive mt-1 pl-1">{errors.password.message}</p>}
+              </div>
 
-          <p className="text-xs text-center text-muted-foreground pt-2">
-            Tip: Click the demo role badge above for instant single-click entry.
+              <Button type="submit" size="lg" className="w-full font-semibold" disabled={isSubmitting}>
+                {isSubmitting ? (
+                  <div className="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
+                ) : (
+                  <span className="flex items-center justify-center gap-2">Sign in as {roleTitle}<ArrowRight className="w-4 h-4" /></span>
+                )}
+              </Button>
+            </form>
+          </div>
+
+          <p className="text-xs text-center text-muted-foreground">
+            Need an account or access? Contact your campus administrator.
           </p>
         </div>
       </div>

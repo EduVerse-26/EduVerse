@@ -1,7 +1,9 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { getCodingExams } from '@eduverse/api';
+import { listCodingExamsAction, getMyGrantsAction } from '@/lib/assessments-actions';
+import { getMyExamStatusAction } from '@/lib/exam-session-actions';
+import { useServerAuth } from '@/lib/use-server-auth';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -11,9 +13,13 @@ import { formatDate, formatDuration, getTimeRemaining } from '@eduverse/utils';
 import Link from 'next/link';
 
 export default function CodingExamsListPage() {
+  const { auth, ready } = useServerAuth();
+  const { data: grants = {} } = useQuery({ queryKey: ['myGrants', 'coding'], queryFn: () => getMyGrantsAction(auth, 'coding'), enabled: ready });
+  const { data: myStatus = {} } = useQuery({ queryKey: ['myExamStatus', 'coding'], queryFn: () => getMyExamStatusAction(auth, 'coding'), enabled: ready });
   const { data: exams, isLoading } = useQuery({
     queryKey: ['codingExams'],
-    queryFn: () => getCodingExams(),
+    queryFn: async () => { const r = await listCodingExamsAction(auth); return r.success ? r.data : []; },
+    enabled: ready,
   });
 
   return (
@@ -48,9 +54,11 @@ export default function CodingExamsListPage() {
         <div className="grid gap-3">
           {exams?.map((exam) => {
             const deadline = getTimeRemaining(exam.endTime);
-            const isActive = new Date() >= new Date(exam.startTime) && new Date() <= new Date(exam.endTime);
-            const isUpcoming = new Date() < new Date(exam.startTime);
-            const isExpired = new Date() > new Date(exam.endTime);
+            const grant = grants[exam.id];
+            const completed = !grant && !!myStatus[exam.id]?.completed;
+            const isActive = !completed && (!!grant || (new Date() >= new Date(exam.startTime) && new Date() <= new Date(exam.endTime)));
+            const isUpcoming = !completed && !grant && new Date() < new Date(exam.startTime);
+            const isExpired = completed || (!grant && new Date() > new Date(exam.endTime));
 
             return (
               <Card key={exam.id} className="border border-border/70 hover:border-border transition-all shadow-xs group">
@@ -70,6 +78,9 @@ export default function CodingExamsListPage() {
                           </Badge>
                         </div>
                         <p className="text-xs text-muted-foreground">{exam.courseName}</p>
+                        {grant && (
+                          <p className="text-[11px] text-sky-700 dark:text-sky-400">Re-attempt allowed until {new Date(grant.availableUntil).toLocaleString()}</p>
+                        )}
 
                         <div className="flex flex-wrap items-center gap-4 pt-2 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1.5">
@@ -128,7 +139,7 @@ export default function CodingExamsListPage() {
                           <Badge variant="secondary" className="text-xs">Completed</Badge>
                           <Link href={`/student/coding-exams/${exam.id}`}>
                             <Button variant="outline" size="sm" className="h-8 text-xs">
-                              Review Code
+                              View Results
                             </Button>
                           </Link>
                         </>

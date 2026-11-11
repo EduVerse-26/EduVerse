@@ -27,6 +27,8 @@ export interface NavItem {
   href: string;
   icon: string;
   badge?: number;
+  /** Sub-pages shown when the item is expanded in the sidebar. */
+  children?: NavItem[];
 }
 
 export const ADMIN_NAV: NavItem[] = [
@@ -34,6 +36,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: 'Departments', href: '/admin/departments', icon: 'Building2' },
   { label: 'HOD Management', href: '/admin/hod-management', icon: 'UserCog' },
   { label: 'All Users', href: '/admin/users', icon: 'Users' },
+  { label: 'Announcements', href: '/admin/announcements', icon: 'Megaphone' },
   { label: 'Settings', href: '/admin/settings', icon: 'Settings' },
 ];
 
@@ -44,19 +47,28 @@ export const HOD_NAV: NavItem[] = [
   { label: 'Courses', href: '/hod/courses', icon: 'BookOpen' },
   { label: 'Timetable', href: '/hod/timetable', icon: 'Calendar' },
   { label: 'Performance', href: '/hod/performance', icon: 'BarChart3' },
+  { label: 'Counseling', href: '/hod/counseling', icon: 'MessageCircle' },
+  { label: 'Meetings', href: '/hod/meetings', icon: 'Video' },
   { label: 'Announcements', href: '/hod/announcements', icon: 'Megaphone' },
 ];
 
 export const FACULTY_NAV: NavItem[] = [
   { label: 'Dashboard', href: '/faculty', icon: 'LayoutDashboard' },
   { label: 'Timetable', href: '/faculty/timetable', icon: 'Calendar' },
-  { label: 'Attendance', href: '/faculty/attendance', icon: 'ClipboardCheck' },
+  {
+    label: 'Attendance', href: '/faculty/attendance', icon: 'ClipboardCheck',
+    children: [
+      { label: 'Post Attendance', href: '/faculty/attendance/post', icon: 'ClipboardCheck' },
+      { label: 'View Attendance', href: '/faculty/attendance/view', icon: 'BarChart3' },
+    ],
+  },
   { label: 'Resources', href: '/faculty/resources', icon: 'FolderOpen' },
   { label: 'Assignments', href: '/faculty/assignments', icon: 'FileText' },
   { label: 'Quizzes', href: '/faculty/quizzes', icon: 'HelpCircle' },
   { label: 'Coding Exams', href: '/faculty/coding-exams', icon: 'Code2' },
   { label: 'Marks', href: '/faculty/marks', icon: 'ClipboardList' },
   { label: 'Counseling', href: '/faculty/counseling', icon: 'MessageCircle' },
+  { label: 'Meetings', href: '/faculty/meetings', icon: 'Video' },
   { label: 'Announcements', href: '/faculty/announcements', icon: 'Megaphone' },
 ];
 
@@ -70,6 +82,7 @@ export const STUDENT_NAV: NavItem[] = [
   { label: 'Coding Exams', href: '/student/coding-exams', icon: 'Code2' },
   { label: 'Performance', href: '/student/performance', icon: 'TrendingUp' },
   { label: 'Counseling', href: '/student/counseling', icon: 'MessageCircle' },
+  { label: 'Meetings', href: '/student/meetings', icon: 'Video' },
   { label: 'Announcements', href: '/student/announcements', icon: 'Bell' },
 ];
 

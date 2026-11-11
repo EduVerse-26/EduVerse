@@ -1,15 +1,19 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { getFacultyTimetable } from '@eduverse/api';
+import { getMyTimetableAction } from '@/lib/timetable-actions';
+import { useServerAuth } from '@/lib/use-server-auth';
+import { YEAR_LABELS } from '@/lib/resource-audience';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Calendar, Clock, MapPin, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
 export default function TimetablePage() {
+  const { auth, ready } = useServerAuth();
   const { data: timetable, isLoading } = useQuery({
-    queryKey: ['facultyTimetable', 'fac-1'],
-    queryFn: () => getFacultyTimetable('fac-1'),
+    queryKey: ['facultyTimetable', auth.local?.id],
+    queryFn: () => getMyTimetableAction(auth),
+    enabled: ready,
   });
 
   const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
@@ -81,7 +85,7 @@ export default function TimetablePage() {
                           </span>
                           <span className="flex items-center gap-1.5">
                             <Users className="w-3.5 h-3.5 text-muted-foreground/70" />
-                            Batch {slot.batch} • Section {slot.section}
+                            {YEAR_LABELS[slot.academicYear]} • Section {slot.section}
                           </span>
                         </div>
                       </div>

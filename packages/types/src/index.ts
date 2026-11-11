@@ -257,7 +257,7 @@ export interface StudentAttendanceSummary {
 // Learning Resource Types
 // ============================================================
 
-export type ResourceType = 'pdf' | 'video' | 'document' | 'link' | 'image' | 'other';
+export type ResourceType = 'pdf' | 'video' | 'document' | 'link' | 'image' | 'archive' | 'other';
 
 export interface LearningResource {
   id: string;
@@ -270,6 +270,14 @@ export interface LearningResource {
   fileUrl?: string;
   fileName?: string;
   fileSize?: number;
+  fileKey?: string;
+  storageProvider?: 'cloudflare-r2' | 'supabase' | 'local';
+  /** Target year of study (1-4). Undefined = visible to all years. */
+  academicYear?: number;
+  /** Target sections of that year, e.g. ['A','B']. Empty/undefined = all sections. */
+  sections?: string[];
+  /** Uploader's department. Undefined = all departments. */
+  departmentId?: string;
   uploadedBy: string;
   uploadedByName: string;
   createdAt: string;
@@ -305,8 +313,16 @@ export interface Assignment {
   createdAt: string;
   totalSubmissions: number;
   evaluatedCount: number;
+  allowLate?: boolean;
+  isPublished?: boolean;
+  referenceFileKey?: string;
   batch: string;
   section: string;
+  /** Target year of study (1-4). Undefined = all years. */
+  academicYear?: number;
+  /** Target sections, e.g. ['A','B']. Empty/undefined = all sections. */
+  sections?: string[];
+  departmentId?: string;
 }
 
 export interface Submission {
@@ -315,8 +331,11 @@ export interface Submission {
   studentId: string;
   studentName: string;
   rollNumber: string;
+  section?: string;
   fileUrl?: string;
+  fileKey?: string;
   fileName?: string;
+  fileSize?: number;
   textContent?: string;
   submittedAt: string;
   status: SubmissionStatus;
@@ -365,6 +384,9 @@ export interface Quiz {
   section: string;
   isPublished: boolean;
   attemptsCount: number;
+  academicYear?: number;
+  sections?: string[];
+  departmentId?: string;
 }
 
 export interface QuizAttempt {
@@ -448,6 +470,9 @@ export interface CodingExam {
   section: string;
   isPublished: boolean;
   allowedLanguages: ProgrammingLanguage[];
+  academicYear?: number;
+  sections?: string[];
+  departmentId?: string;
 }
 
 export interface CodeSubmission {

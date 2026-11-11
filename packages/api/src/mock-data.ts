@@ -42,14 +42,15 @@ export const mockDepartments: Department[] = [
 ];
 
 // ============================================================
+// ============================================================
 // Mock Faculty
 // ============================================================
 
 export const mockFaculty: Faculty[] = [
-  { id: 'fac-1', userId: 'usr-fac-1', name: 'Prof. Sunita Verma', email: 'faculty1@eduverse.edu', phone: '9876543213', departmentId: 'dept-1', departmentName: 'Computer Science', designation: 'Associate Professor', specialization: 'Data Structures & Algorithms', joiningDate: '2020-06-01', isActive: true, courseIds: ['course-1', 'course-2'], counselingStudentIds: ['usr-stu-1', 'usr-stu-2', 'usr-stu-3'] },
-  { id: 'fac-2', userId: 'usr-fac-2', name: 'Prof. Vikram Singh', email: 'faculty2@eduverse.edu', phone: '9876543214', departmentId: 'dept-1', departmentName: 'Computer Science', designation: 'Assistant Professor', specialization: 'Machine Learning', joiningDate: '2021-01-15', isActive: true, courseIds: ['course-3', 'course-4'], counselingStudentIds: ['usr-stu-4', 'usr-stu-5'] },
-  { id: 'fac-3', userId: 'usr-fac-3', name: 'Prof. Meera Nair', email: 'faculty3@eduverse.edu', phone: '9876543215', departmentId: 'dept-1', departmentName: 'Computer Science', designation: 'Professor', specialization: 'Database Systems', joiningDate: '2018-08-01', isActive: true, courseIds: ['course-5', 'course-6'], counselingStudentIds: ['usr-stu-6', 'usr-stu-7', 'usr-stu-8'] },
-  { id: 'fac-4', userId: 'usr-fac-4', name: 'Prof. Arjun Reddy', email: 'faculty4@eduverse.edu', phone: '9876543216', departmentId: 'dept-2', departmentName: 'Electronics & Communication', designation: 'Associate Professor', specialization: 'VLSI Design', joiningDate: '2019-07-01', isActive: true, courseIds: [], counselingStudentIds: [] },
+  { id: 'fac-1', userId: 'usr-fac-1', name: 'Prof. Sunita Verma', email: 'faculty1@eduverse.edu', phone: '9876543213', departmentId: 'dept-1', departmentName: 'Computer Science', designation: 'Professor', specialization: 'Data Structures & Algorithms', joiningDate: '2024-02-01', isActive: true, counselingStudentIds: [] },
+  { id: 'fac-2', userId: 'usr-fac-2', name: 'Prof. Vikram Singh', email: 'faculty2@eduverse.edu', phone: '9876543214', departmentId: 'dept-1', departmentName: 'Computer Science', designation: 'Associate Professor', specialization: 'Machine Learning & AI', joiningDate: '2024-02-01', isActive: true, counselingStudentIds: [] },
+  { id: 'fac-3', userId: 'usr-fac-3', name: 'Prof. Meera Nair', email: 'faculty3@eduverse.edu', phone: '9876543215', departmentId: 'dept-1', departmentName: 'Computer Science', designation: 'Assistant Professor', specialization: 'Databases & Security', joiningDate: '2024-02-15', isActive: true, counselingStudentIds: [] },
+  { id: 'fac-4', userId: 'usr-fac-4', name: 'Prof. Arjun Reddy', email: 'faculty4@eduverse.edu', phone: '9876543216', departmentId: 'dept-1', departmentName: 'Computer Science', designation: 'Assistant Professor', specialization: 'Hardware & Architecture', joiningDate: '2024-02-15', isActive: true, counselingStudentIds: [] },
 ];
 
 // ============================================================
@@ -68,25 +69,71 @@ export const mockStudents: Student[] = [
 ];
 
 // ============================================================
-// Mock Courses
+// Mock Courses (Organized by Year & Semester)
 // ============================================================
 
 export const mockCourses: Course[] = [
+  // --- 1st Year (Semesters 1 & 2) ---
+  { id: 'course-101', name: 'Programming in C', code: 'CS101', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 1, credits: 4, description: 'Problem solving using C language and basic algorithms', isActive: true },
+  { id: 'course-102', name: 'Engineering Mathematics I', code: 'CS102', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 1, credits: 4, description: 'Calculus, matrices, and linear algebra', isActive: true },
+  { id: 'course-103', name: 'Digital Logic Design', code: 'CS103', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 1, credits: 3, description: 'Boolean algebra, logic gates, and combinational circuits', isActive: true },
+  { id: 'course-104', name: 'Python Programming', code: 'CS104', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 2, credits: 4, description: 'Python fundamentals, data analysis, and scripting', isActive: true },
+  { id: 'course-105', name: 'Basic Electrical Engineering', code: 'CS105', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 2, credits: 3, description: 'Circuits, transformers, and electrical machines', isActive: true },
+  { id: 'course-106', name: 'Engineering Physics', code: 'CS106', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 2, credits: 3, description: 'Semiconductors, optics, and lasers', isActive: true },
+
+  // --- 2nd Year (Semesters 3 & 4) ---
   { id: 'course-1', name: 'Data Structures', code: 'CS301', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 3, credits: 4, description: 'Fundamental data structures and algorithms', isActive: true },
   { id: 'course-2', name: 'Object Oriented Programming', code: 'CS302', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 3, credits: 3, description: 'OOP concepts with Java', isActive: true },
-  { id: 'course-3', name: 'Machine Learning', code: 'CS303', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 3, credits: 4, description: 'Introduction to ML algorithms', isActive: true },
-  { id: 'course-4', name: 'Computer Networks', code: 'CS304', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 3, credits: 3, description: 'Networking fundamentals', isActive: true },
-  { id: 'course-5', name: 'Database Management Systems', code: 'CS305', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 3, credits: 4, description: 'RDBMS and SQL', isActive: true },
-  { id: 'course-6', name: 'Operating Systems', code: 'CS306', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 3, credits: 3, description: 'OS concepts and design', isActive: true },
+  { id: 'course-5', name: 'Database Management Systems', code: 'CS305', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 3, credits: 4, description: 'RDBMS, SQL, and normalization', isActive: true },
+  { id: 'course-6', name: 'Operating Systems', code: 'CS306', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 4, credits: 3, description: 'Process management, memory, and file systems', isActive: true },
+  { id: 'course-201', name: 'Computer Architecture', code: 'CS201', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 4, credits: 4, description: 'Instruction set, pipelining, and memory hierarchy', isActive: true },
+  { id: 'course-202', name: 'Discrete Mathematics', code: 'CS202', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 4, credits: 3, description: 'Sets, relations, graphs, and combinatorics', isActive: true },
+
+  // --- 3rd Year (Semesters 5 & 6) ---
+  { id: 'course-3', name: 'Machine Learning', code: 'CS303', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 5, credits: 4, description: 'Introduction to supervised and unsupervised ML algorithms', isActive: true },
+  { id: 'course-4', name: 'Computer Networks', code: 'CS304', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 5, credits: 3, description: 'OSI layers, TCP/IP, and network routing', isActive: true },
+  { id: 'course-301', name: 'Design & Analysis of Algorithms', code: 'CS501', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 5, credits: 4, description: 'Divide & conquer, greedy, and dynamic programming', isActive: true },
+  { id: 'course-302', name: 'Software Engineering', code: 'CS502', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 6, credits: 3, description: 'SDLC, Agile methodology, and testing', isActive: true },
+  { id: 'course-303', name: 'Cloud Computing & DevOps', code: 'CS503', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 6, credits: 3, description: 'AWS, virtualization, containers, and CI/CD', isActive: true },
+  { id: 'course-304', name: 'Web Technologies', code: 'CS504', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 6, credits: 3, description: 'Full stack development with modern frameworks', isActive: true },
+
+  // --- 4th Year (Semesters 7 & 8) ---
+  { id: 'course-401', name: 'Artificial Intelligence & Deep Learning', code: 'CS701', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 7, credits: 4, description: 'Neural networks, computer vision, and NLP', isActive: true },
+  { id: 'course-402', name: 'Information & Cyber Security', code: 'CS702', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 7, credits: 3, description: 'Cryptography, ethical hacking, and threat mitigation', isActive: true },
+  { id: 'course-403', name: 'Big Data Analytics', code: 'CS703', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 7, credits: 3, description: 'Hadoop, Spark, and distributed data processing', isActive: true },
+  { id: 'course-404', name: 'Internet of Things', code: 'CS704', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 8, credits: 3, description: 'Sensors, microcontrollers, and IoT protocols', isActive: true },
+  { id: 'course-405', name: 'Major Capstone Project', code: 'CS705', departmentId: 'dept-1', departmentName: 'Computer Science', semester: 8, credits: 6, description: 'Final year capstone engineering project', isActive: true },
 ];
 
 export const mockCourseAllocations: CourseAllocation[] = [
-  { id: 'alloc-1', courseId: 'course-1', courseName: 'Data Structures', courseCode: 'CS301', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', batch: '2024', section: 'A', semester: 3, academicYear: '2024-25' },
-  { id: 'alloc-2', courseId: 'course-2', courseName: 'Object Oriented Programming', courseCode: 'CS302', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', batch: '2024', section: 'A', semester: 3, academicYear: '2024-25' },
-  { id: 'alloc-3', courseId: 'course-3', courseName: 'Machine Learning', courseCode: 'CS303', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', batch: '2024', section: 'A', semester: 3, academicYear: '2024-25' },
-  { id: 'alloc-4', courseId: 'course-4', courseName: 'Computer Networks', courseCode: 'CS304', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', batch: '2024', section: 'B', semester: 3, academicYear: '2024-25' },
-  { id: 'alloc-5', courseId: 'course-5', courseName: 'Database Management Systems', courseCode: 'CS305', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', batch: '2024', section: 'A', semester: 3, academicYear: '2024-25' },
-  { id: 'alloc-6', courseId: 'course-6', courseName: 'Operating Systems', courseCode: 'CS306', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', batch: '2024', section: 'B', semester: 3, academicYear: '2024-25' },
+  // --- 1st Year (Batch 2024) ---
+  { id: 'alloc-101', courseId: 'course-101', courseName: 'Programming in C', courseCode: 'CS101', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', batch: '2024', section: 'A', semester: 1, academicYear: '2024-25' },
+  { id: 'alloc-102', courseId: 'course-102', courseName: 'Engineering Mathematics I', courseCode: 'CS102', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', batch: '2024', section: 'A', semester: 1, academicYear: '2024-25' },
+  { id: 'alloc-103', courseId: 'course-103', courseName: 'Digital Logic Design', courseCode: 'CS103', facultyId: 'fac-4', facultyName: 'Prof. Arjun Reddy', batch: '2024', section: 'A', semester: 1, academicYear: '2024-25' },
+  { id: 'alloc-104', courseId: 'course-104', courseName: 'Python Programming', courseCode: 'CS104', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', batch: '2024', section: 'A', semester: 2, academicYear: '2024-25' },
+  { id: 'alloc-105', courseId: 'course-105', courseName: 'Basic Electrical Engineering', courseCode: 'CS105', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', batch: '2024', section: 'A', semester: 2, academicYear: '2024-25' },
+  { id: 'alloc-106', courseId: 'course-106', courseName: 'Engineering Physics', courseCode: 'CS106', facultyId: 'fac-4', facultyName: 'Prof. Arjun Reddy', batch: '2024', section: 'A', semester: 2, academicYear: '2024-25' },
+
+  // --- 2nd Year (Batch 2023) ---
+  { id: 'alloc-201', courseId: 'course-1', courseName: 'Data Structures', courseCode: 'CS301', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', batch: '2023', section: 'A', semester: 3, academicYear: '2024-25' },
+  { id: 'alloc-202', courseId: 'course-2', courseName: 'Object Oriented Programming', courseCode: 'CS302', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', batch: '2023', section: 'A', semester: 3, academicYear: '2024-25' },
+  { id: 'alloc-203', courseId: 'course-5', courseName: 'Database Management Systems', courseCode: 'CS305', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', batch: '2023', section: 'A', semester: 3, academicYear: '2024-25' },
+  { id: 'alloc-204', courseId: 'course-6', courseName: 'Operating Systems', courseCode: 'CS306', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', batch: '2023', section: 'A', semester: 4, academicYear: '2024-25' },
+  { id: 'alloc-205', courseId: 'course-201', courseName: 'Computer Architecture', courseCode: 'CS201', facultyId: 'fac-4', facultyName: 'Prof. Arjun Reddy', batch: '2023', section: 'A', semester: 4, academicYear: '2024-25' },
+
+  // --- 3rd Year (Batch 2022) ---
+  { id: 'alloc-301', courseId: 'course-3', courseName: 'Machine Learning', courseCode: 'CS303', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', batch: '2022', section: 'A', semester: 5, academicYear: '2024-25' },
+  { id: 'alloc-302', courseId: 'course-4', courseName: 'Computer Networks', courseCode: 'CS304', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', batch: '2022', section: 'A', semester: 5, academicYear: '2024-25' },
+  { id: 'alloc-303', courseId: 'course-301', courseName: 'Design & Analysis of Algorithms', courseCode: 'CS501', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', batch: '2022', section: 'A', semester: 5, academicYear: '2024-25' },
+  { id: 'alloc-304', courseId: 'course-302', courseName: 'Software Engineering', courseCode: 'CS502', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', batch: '2022', section: 'A', semester: 6, academicYear: '2024-25' },
+  { id: 'alloc-305', courseId: 'course-303', courseName: 'Cloud Computing & DevOps', courseCode: 'CS503', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', batch: '2022', section: 'A', semester: 6, academicYear: '2024-25' },
+
+  // --- 4th Year (Batch 2021) ---
+  { id: 'alloc-401', courseId: 'course-401', courseName: 'Artificial Intelligence & Deep Learning', courseCode: 'CS701', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', batch: '2021', section: 'A', semester: 7, academicYear: '2024-25' },
+  { id: 'alloc-402', courseId: 'course-402', courseName: 'Information & Cyber Security', courseCode: 'CS702', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', batch: '2021', section: 'A', semester: 7, academicYear: '2024-25' },
+  { id: 'alloc-403', courseId: 'course-403', courseName: 'Big Data Analytics', courseCode: 'CS703', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', batch: '2021', section: 'A', semester: 7, academicYear: '2024-25' },
+  { id: 'alloc-404', courseId: 'course-404', courseName: 'Internet of Things', courseCode: 'CS704', facultyId: 'fac-4', facultyName: 'Prof. Arjun Reddy', batch: '2021', section: 'A', semester: 8, academicYear: '2024-25' },
+  { id: 'alloc-405', courseId: 'course-405', courseName: 'Major Capstone Project', courseCode: 'CS705', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', batch: '2021', section: 'A', semester: 8, academicYear: '2024-25' },
 ];
 
 // ============================================================
@@ -94,25 +141,85 @@ export const mockCourseAllocations: CourseAllocation[] = [
 // ============================================================
 
 export const mockTimetableSlots: TimetableSlot[] = [
-  { id: 'tt-1', day: 'monday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-1', courseName: 'Data Structures', courseCode: 'CS301', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-101', type: 'lecture' },
-  { id: 'tt-2', day: 'monday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-3', courseName: 'Machine Learning', courseCode: 'CS303', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-102', type: 'lecture' },
-  { id: 'tt-3', day: 'monday', period: 3, startTime: '10:50', endTime: '11:40', courseId: 'course-5', courseName: 'Database Management Systems', courseCode: 'CS305', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-103', type: 'lecture' },
-  { id: 'tt-4', day: 'monday', period: 4, startTime: '11:40', endTime: '12:30', courseId: undefined, courseName: undefined, courseCode: undefined, facultyId: undefined, facultyName: undefined, room: undefined, type: 'break' },
-  { id: 'tt-5', day: 'monday', period: 5, startTime: '13:30', endTime: '14:20', courseId: 'course-2', courseName: 'Object Oriented Programming', courseCode: 'CS302', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'Lab-1', type: 'lab' },
-  { id: 'tt-6', day: 'monday', period: 6, startTime: '14:20', endTime: '15:10', courseId: 'course-2', courseName: 'Object Oriented Programming', courseCode: 'CS302', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'Lab-1', type: 'lab' },
-  { id: 'tt-7', day: 'tuesday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-3', courseName: 'Machine Learning', courseCode: 'CS303', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-102', type: 'lecture' },
-  { id: 'tt-8', day: 'tuesday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-1', courseName: 'Data Structures', courseCode: 'CS301', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-101', type: 'lecture' },
-  { id: 'tt-9', day: 'tuesday', period: 3, startTime: '10:50', endTime: '11:40', courseId: 'course-4', courseName: 'Computer Networks', courseCode: 'CS304', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-104', type: 'lecture' },
-  { id: 'tt-10', day: 'tuesday', period: 5, startTime: '13:30', endTime: '14:20', courseId: 'course-6', courseName: 'Operating Systems', courseCode: 'CS306', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-105', type: 'lecture' },
-  { id: 'tt-11', day: 'wednesday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-5', courseName: 'Database Management Systems', courseCode: 'CS305', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'Lab-2', type: 'lab' },
-  { id: 'tt-12', day: 'wednesday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-5', courseName: 'Database Management Systems', courseCode: 'CS305', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'Lab-2', type: 'lab' },
-  { id: 'tt-13', day: 'wednesday', period: 3, startTime: '10:50', endTime: '11:40', courseId: 'course-1', courseName: 'Data Structures', courseCode: 'CS301', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-101', type: 'lecture' },
-  { id: 'tt-14', day: 'thursday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-4', courseName: 'Computer Networks', courseCode: 'CS304', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-104', type: 'lecture' },
-  { id: 'tt-15', day: 'thursday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-6', courseName: 'Operating Systems', courseCode: 'CS306', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-105', type: 'lecture' },
-  { id: 'tt-16', day: 'thursday', period: 3, startTime: '10:50', endTime: '11:40', courseId: 'course-3', courseName: 'Machine Learning', courseCode: 'CS303', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-102', type: 'lecture' },
-  { id: 'tt-17', day: 'friday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-1', courseName: 'Data Structures', courseCode: 'CS301', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-101', type: 'tutorial' },
-  { id: 'tt-18', day: 'friday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-2', courseName: 'Object Oriented Programming', courseCode: 'CS302', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-102', type: 'lecture' },
-  { id: 'tt-19', day: 'friday', period: 3, startTime: '10:50', endTime: '11:40', courseId: 'course-6', courseName: 'Operating Systems', courseCode: 'CS306', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-105', type: 'tutorial' },
+  // ---- 1st Year (Batch 2024), Section A ----
+  { id: 'tt-1', day: 'monday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-101', courseName: 'Programming in C', courseCode: 'CS101', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-101', type: 'lecture', batch: '2024', section: 'A' },
+  { id: 'tt-2', day: 'monday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-102', courseName: 'Engineering Mathematics I', courseCode: 'CS102', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-102', type: 'lecture', batch: '2024', section: 'A' },
+  { id: 'tt-3', day: 'monday', period: 3, startTime: '10:50', endTime: '11:40', courseId: 'course-103', courseName: 'Digital Logic Design', courseCode: 'CS103', facultyId: 'fac-4', facultyName: 'Prof. Arjun Reddy', room: 'CS-103', type: 'lecture', batch: '2024', section: 'A' },
+  { id: 'tt-4', day: 'monday', period: 4, startTime: '11:40', endTime: '12:30', courseId: undefined, courseName: undefined, courseCode: undefined, facultyId: undefined, facultyName: undefined, room: undefined, type: 'break', batch: '2024', section: 'A' },
+  { id: 'tt-5', day: 'monday', period: 5, startTime: '13:30', endTime: '14:20', courseId: 'course-104', courseName: 'Python Programming', courseCode: 'CS104', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'Lab-1', type: 'lab', batch: '2024', section: 'A' },
+  { id: 'tt-6', day: 'monday', period: 6, startTime: '14:20', endTime: '15:10', courseId: 'course-104', courseName: 'Python Programming', courseCode: 'CS104', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'Lab-1', type: 'lab', batch: '2024', section: 'A' },
+  { id: 'tt-7', day: 'tuesday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-102', courseName: 'Engineering Mathematics I', courseCode: 'CS102', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-102', type: 'lecture', batch: '2024', section: 'A' },
+  { id: 'tt-8', day: 'tuesday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-101', courseName: 'Programming in C', courseCode: 'CS101', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-101', type: 'lecture', batch: '2024', section: 'A' },
+  { id: 'tt-9', day: 'tuesday', period: 3, startTime: '10:50', endTime: '11:40', courseId: 'course-105', courseName: 'Basic Electrical Engineering', courseCode: 'CS105', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-104', type: 'lecture', batch: '2024', section: 'A' },
+  { id: 'tt-10', day: 'tuesday', period: 5, startTime: '13:30', endTime: '14:20', courseId: 'course-104', courseName: 'Python Programming', courseCode: 'CS104', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-105', type: 'lecture', batch: '2024', section: 'A' },
+  { id: 'tt-11', day: 'wednesday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-101', courseName: 'Programming in C', courseCode: 'CS101', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'Lab-2', type: 'lab', batch: '2024', section: 'A' },
+  { id: 'tt-12', day: 'wednesday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-101', courseName: 'Programming in C', courseCode: 'CS101', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'Lab-2', type: 'lab', batch: '2024', section: 'A' },
+  { id: 'tt-13', day: 'wednesday', period: 3, startTime: '10:50', endTime: '11:40', courseId: 'course-103', courseName: 'Digital Logic Design', courseCode: 'CS103', facultyId: 'fac-4', facultyName: 'Prof. Arjun Reddy', room: 'CS-101', type: 'lecture', batch: '2024', section: 'A' },
+  { id: 'tt-14', day: 'thursday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-105', courseName: 'Basic Electrical Engineering', courseCode: 'CS105', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-104', type: 'lecture', batch: '2024', section: 'A' },
+  { id: 'tt-15', day: 'thursday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-102', courseName: 'Engineering Mathematics I', courseCode: 'CS102', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-105', type: 'lecture', batch: '2024', section: 'A' },
+  { id: 'tt-16', day: 'thursday', period: 3, startTime: '10:50', endTime: '11:40', courseId: 'course-104', courseName: 'Python Programming', courseCode: 'CS104', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-102', type: 'lecture', batch: '2024', section: 'A' },
+  { id: 'tt-17', day: 'friday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-101', courseName: 'Programming in C', courseCode: 'CS101', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-101', type: 'tutorial', batch: '2024', section: 'A' },
+  { id: 'tt-18', day: 'friday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-103', courseName: 'Digital Logic Design', courseCode: 'CS103', facultyId: 'fac-4', facultyName: 'Prof. Arjun Reddy', room: 'CS-102', type: 'lecture', batch: '2024', section: 'A' },
+  { id: 'tt-19', day: 'friday', period: 3, startTime: '10:50', endTime: '11:40', courseId: 'course-102', courseName: 'Engineering Mathematics I', courseCode: 'CS102', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-105', type: 'tutorial', batch: '2024', section: 'A' },
+
+  // ---- 1st Year (Batch 2024), Section B ----
+  { id: 'tt-20', day: 'monday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-105', courseName: 'Basic Electrical Engineering', courseCode: 'CS105', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-201', type: 'lecture', batch: '2024', section: 'B' },
+  { id: 'tt-21', day: 'monday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-106', courseName: 'Engineering Physics', courseCode: 'CS106', facultyId: 'fac-4', facultyName: 'Prof. Arjun Reddy', room: 'CS-202', type: 'lecture', batch: '2024', section: 'B' },
+  { id: 'tt-22', day: 'monday', period: 3, startTime: '10:50', endTime: '11:40', courseId: 'course-101', courseName: 'Programming in C', courseCode: 'CS101', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-203', type: 'lecture', batch: '2024', section: 'B' },
+  { id: 'tt-23', day: 'tuesday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-104', courseName: 'Python Programming', courseCode: 'CS104', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-201', type: 'lecture', batch: '2024', section: 'B' },
+  { id: 'tt-24', day: 'tuesday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-102', courseName: 'Engineering Mathematics I', courseCode: 'CS102', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-202', type: 'lecture', batch: '2024', section: 'B' },
+  { id: 'tt-25', day: 'wednesday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-104', courseName: 'Python Programming', courseCode: 'CS104', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'Lab-3', type: 'lab', batch: '2024', section: 'B' },
+  { id: 'tt-26', day: 'wednesday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-104', courseName: 'Python Programming', courseCode: 'CS104', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'Lab-3', type: 'lab', batch: '2024', section: 'B' },
+  { id: 'tt-27', day: 'thursday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-106', courseName: 'Engineering Physics', courseCode: 'CS106', facultyId: 'fac-4', facultyName: 'Prof. Arjun Reddy', room: 'CS-201', type: 'tutorial', batch: '2024', section: 'B' },
+  { id: 'tt-28', day: 'thursday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-101', courseName: 'Programming in C', courseCode: 'CS101', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-203', type: 'lecture', batch: '2024', section: 'B' },
+  { id: 'tt-29', day: 'friday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-105', courseName: 'Basic Electrical Engineering', courseCode: 'CS105', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-204', type: 'tutorial', batch: '2024', section: 'B' },
+
+  // ---- 2nd Year (Batch 2023), Section A ----
+  { id: 'tt-30', day: 'monday', period: 1, startTime: '09:30', endTime: '10:20', courseId: 'course-1', courseName: 'Data Structures', courseCode: 'CS301', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-301', type: 'lecture', batch: '2023', section: 'A' },
+  { id: 'tt-31', day: 'monday', period: 2, startTime: '10:20', endTime: '11:10', courseId: 'course-5', courseName: 'Database Management Systems', courseCode: 'CS305', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-302', type: 'lecture', batch: '2023', section: 'A' },
+  { id: 'tt-32', day: 'monday', period: 3, startTime: '11:20', endTime: '12:10', courseId: 'course-3', courseName: 'Machine Learning', courseCode: 'CS303', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-303', type: 'lecture', batch: '2023', section: 'A' },
+  { id: 'tt-33', day: 'tuesday', period: 1, startTime: '09:30', endTime: '10:20', courseId: 'course-4', courseName: 'Computer Networks', courseCode: 'CS304', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-301', type: 'lecture', batch: '2023', section: 'A' },
+  { id: 'tt-34', day: 'tuesday', period: 2, startTime: '10:20', endTime: '11:10', courseId: 'course-2', courseName: 'Object Oriented Programming', courseCode: 'CS302', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'Lab-4', type: 'lab', batch: '2023', section: 'A' },
+  { id: 'tt-35', day: 'wednesday', period: 1, startTime: '09:30', endTime: '10:20', courseId: 'course-6', courseName: 'Operating Systems', courseCode: 'CS306', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-301', type: 'lecture', batch: '2023', section: 'A' },
+  { id: 'tt-36', day: 'thursday', period: 1, startTime: '09:30', endTime: '10:20', courseId: 'course-1', courseName: 'Data Structures', courseCode: 'CS301', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-303', type: 'tutorial', batch: '2023', section: 'A' },
+  { id: 'tt-37', day: 'friday', period: 1, startTime: '09:30', endTime: '10:20', courseId: 'course-5', courseName: 'Database Management Systems', courseCode: 'CS305', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'Lab-5', type: 'lab', batch: '2023', section: 'A' },
+  { id: 'tt-38', day: 'friday', period: 2, startTime: '10:20', endTime: '11:10', courseId: 'course-5', courseName: 'Database Management Systems', courseCode: 'CS305', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'Lab-5', type: 'lab', batch: '2023', section: 'A' },
+
+  // ---- 1st Year (Batch 2024), Section C ----
+  { id: 'tt-39', day: 'monday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-101', courseName: 'Programming in C', courseCode: 'CS101', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-106', type: 'lecture', batch: '2024', section: 'C' },
+  { id: 'tt-40', day: 'monday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-104', courseName: 'Python Programming', courseCode: 'CS104', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-106', type: 'lecture', batch: '2024', section: 'C' },
+  { id: 'tt-41', day: 'tuesday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-105', courseName: 'Basic Electrical Engineering', courseCode: 'CS105', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-106', type: 'lecture', batch: '2024', section: 'C' },
+  { id: 'tt-42', day: 'wednesday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-103', courseName: 'Digital Logic Design', courseCode: 'CS103', facultyId: 'fac-4', facultyName: 'Prof. Arjun Reddy', room: 'Lab-1', type: 'lab', batch: '2024', section: 'C' },
+  { id: 'tt-43', day: 'wednesday', period: 2, startTime: '09:50', endTime: '10:40', courseId: 'course-103', courseName: 'Digital Logic Design', courseCode: 'CS103', facultyId: 'fac-4', facultyName: 'Prof. Arjun Reddy', room: 'Lab-1', type: 'lab', batch: '2024', section: 'C' },
+  { id: 'tt-44', day: 'thursday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-102', courseName: 'Engineering Mathematics I', courseCode: 'CS102', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-106', type: 'lecture', batch: '2024', section: 'C' },
+  { id: 'tt-45', day: 'friday', period: 1, startTime: '09:00', endTime: '09:50', courseId: 'course-106', courseName: 'Engineering Physics', courseCode: 'CS106', facultyId: 'fac-4', facultyName: 'Prof. Arjun Reddy', room: 'CS-106', type: 'tutorial', batch: '2024', section: 'C' },
+
+  // ---- 2nd Year (Batch 2023), Section B ----
+  { id: 'tt-46', day: 'monday', period: 1, startTime: '09:30', endTime: '10:20', courseId: 'course-4', courseName: 'Computer Networks', courseCode: 'CS304', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-304', type: 'lecture', batch: '2023', section: 'B' },
+  { id: 'tt-47', day: 'monday', period: 2, startTime: '10:20', endTime: '11:10', courseId: 'course-6', courseName: 'Operating Systems', courseCode: 'CS306', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-304', type: 'lecture', batch: '2023', section: 'B' },
+  { id: 'tt-48', day: 'tuesday', period: 1, startTime: '09:30', endTime: '10:20', courseId: 'course-1', courseName: 'Data Structures', courseCode: 'CS301', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-304', type: 'lecture', batch: '2023', section: 'B' },
+  { id: 'tt-49', day: 'wednesday', period: 1, startTime: '09:30', endTime: '10:20', courseId: 'course-2', courseName: 'Object Oriented Programming', courseCode: 'CS302', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'Lab-2', type: 'lab', batch: '2023', section: 'B' },
+  { id: 'tt-50', day: 'wednesday', period: 2, startTime: '10:20', endTime: '11:10', courseId: 'course-2', courseName: 'Object Oriented Programming', courseCode: 'CS302', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'Lab-2', type: 'lab', batch: '2023', section: 'B' },
+  { id: 'tt-51', day: 'thursday', period: 1, startTime: '09:30', endTime: '10:20', courseId: 'course-5', courseName: 'Database Management Systems', courseCode: 'CS305', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-304', type: 'lecture', batch: '2023', section: 'B' },
+  { id: 'tt-52', day: 'friday', period: 1, startTime: '09:30', endTime: '10:20', courseId: 'course-3', courseName: 'Machine Learning', courseCode: 'CS303', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-304', type: 'tutorial', batch: '2023', section: 'B' },
+
+  // ---- 3rd Year (Batch 2022), Section A ----
+  { id: 'tt-53', day: 'monday', period: 1, startTime: '08:30', endTime: '09:20', courseId: 'course-3', courseName: 'Machine Learning', courseCode: 'CS303', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-401', type: 'lecture', batch: '2022', section: 'A' },
+  { id: 'tt-54', day: 'monday', period: 2, startTime: '09:20', endTime: '10:10', courseId: 'course-4', courseName: 'Computer Networks', courseCode: 'CS304', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-401', type: 'lecture', batch: '2022', section: 'A' },
+  { id: 'tt-55', day: 'tuesday', period: 1, startTime: '08:30', endTime: '09:20', courseId: 'course-6', courseName: 'Operating Systems', courseCode: 'CS306', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-401', type: 'lecture', batch: '2022', section: 'A' },
+  { id: 'tt-56', day: 'wednesday', period: 1, startTime: '08:30', endTime: '09:20', courseId: 'course-5', courseName: 'Database Management Systems', courseCode: 'CS305', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'Lab-3', type: 'lab', batch: '2022', section: 'A' },
+  { id: 'tt-57', day: 'wednesday', period: 2, startTime: '09:20', endTime: '10:10', courseId: 'course-5', courseName: 'Database Management Systems', courseCode: 'CS305', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'Lab-3', type: 'lab', batch: '2022', section: 'A' },
+  { id: 'tt-58', day: 'thursday', period: 1, startTime: '08:30', endTime: '09:20', courseId: 'course-1', courseName: 'Data Structures', courseCode: 'CS301', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-401', type: 'lecture', batch: '2022', section: 'A' },
+  { id: 'tt-59', day: 'friday', period: 1, startTime: '08:30', endTime: '09:20', courseId: 'course-2', courseName: 'Object Oriented Programming', courseCode: 'CS302', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-401', type: 'tutorial', batch: '2022', section: 'A' },
+
+  // ---- 4th Year (Batch 2021), Section A ----
+  { id: 'tt-60', day: 'monday', period: 1, startTime: '10:00', endTime: '10:50', courseId: 'course-6', courseName: 'Operating Systems', courseCode: 'CS306', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-501', type: 'lecture', batch: '2021', section: 'A' },
+  { id: 'tt-61', day: 'monday', period: 2, startTime: '10:50', endTime: '11:40', courseId: 'course-3', courseName: 'Machine Learning', courseCode: 'CS303', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-501', type: 'lecture', batch: '2021', section: 'A' },
+  { id: 'tt-62', day: 'tuesday', period: 1, startTime: '10:00', endTime: '10:50', courseId: 'course-4', courseName: 'Computer Networks', courseCode: 'CS304', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'CS-501', type: 'lecture', batch: '2021', section: 'A' },
+  { id: 'tt-63', day: 'wednesday', period: 1, startTime: '10:00', endTime: '10:50', courseId: 'course-3', courseName: 'Machine Learning', courseCode: 'CS303', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'Lab-1', type: 'lab', batch: '2021', section: 'A' },
+  { id: 'tt-64', day: 'wednesday', period: 2, startTime: '10:50', endTime: '11:40', courseId: 'course-3', courseName: 'Machine Learning', courseCode: 'CS303', facultyId: 'fac-2', facultyName: 'Prof. Vikram Singh', room: 'Lab-1', type: 'lab', batch: '2021', section: 'A' },
+  { id: 'tt-65', day: 'thursday', period: 1, startTime: '10:00', endTime: '10:50', courseId: 'course-5', courseName: 'Database Management Systems', courseCode: 'CS305', facultyId: 'fac-3', facultyName: 'Prof. Meera Nair', room: 'CS-501', type: 'lecture', batch: '2021', section: 'A' },
+  { id: 'tt-66', day: 'friday', period: 1, startTime: '10:00', endTime: '10:50', courseId: 'course-1', courseName: 'Data Structures', courseCode: 'CS301', facultyId: 'fac-1', facultyName: 'Prof. Sunita Verma', room: 'CS-501', type: 'tutorial', batch: '2021', section: 'A' },
 ];
 
 // ============================================================

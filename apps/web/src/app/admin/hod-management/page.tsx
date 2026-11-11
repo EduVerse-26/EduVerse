@@ -2,7 +2,10 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getAdminDepartments, getAdminUsers, updateAdminDepartment } from '@eduverse/api';
+import { listDepartmentsAction, listUsersAction, updateDepartmentAction } from '@/lib/admin-data-actions';
+import { useServerAuth } from '@/lib/use-server-auth';
+import { toast } from 'sonner';
+const unwrap = <T,>(r: { success: true; data: T } | { success: false; error: string }) => { if (!r.success) throw new Error(r.error); return r.data; };
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -16,26 +19,31 @@ export default function HodManagementPage() {
   const [selectedDeptId, setSelectedDeptId] = useState<string | null>(null);
   const [selectedFacultyId, setSelectedFacultyId] = useState<string>('');
 
+  const { auth, ready } = useServerAuth();
   const { data: departments, isLoading: depsLoading } = useQuery({
     queryKey: ['adminDepartments'],
-    queryFn: () => getAdminDepartments() 
+    queryFn: async () => unwrap(await listDepartmentsAction(auth)),
+    enabled: ready,
   });
 
   const { data: hods, isLoading: hodsLoading } = useQuery({
     queryKey: ['adminAllUsers'],
-    queryFn: () => getAdminUsers(),
+    queryFn: async () => unwrap(await listUsersAction(auth)),
+    enabled: ready,
     select: (users) => users.filter(user => user.role === 'hod' && user.isActive)
   });
 
   const assignHodMutation = useMutation({
-    mutationFn: async ({ deptId, hodId, hodName }: { deptId: string, hodId: string, hodName: string }) => {
-      return updateAdminDepartment(deptId, { hodId, hodName });
-    },
-    onSuccess: () => {
+    mutationFn: async ({ deptId, hodId }: { deptId: string, hodId: string, hodName: string }) => unwrap(await updateDepartmentAction(auth, deptId, { hodId })),
+    onSuccess: (_d, vars) => {
       queryClient.invalidateQueries({ queryKey: ['adminDepartments'] });
+      queryClient.invalidateQueries({ queryKey: ['adminAllUsers'] });
+      queryClient.invalidateQueries({ queryKey: ['adminDashboard'] });
+      toast.success(`${vars.hodName} is now the HOD.`);
       setSelectedDeptId(null);
       setSelectedFacultyId('');
-    }
+    },
+    onError: (e: Error) => toast.error(e.message || 'Could not assign the HOD.'),
   });
 
   const handleAssign = () => {
@@ -57,7 +65,7 @@ export default function HodManagementPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
         {departments?.map((dept) => {
           const currentHod = hods?.find(u => u.id === dept.hodId);
-          
+
           return (
             <Card key={dept.id} className="flex flex-col rounded-2xl border-border/70 bg-card shadow-xs hover:border-border transition-all duration-200">
               <CardHeader className="pb-3 pt-5 px-5">
@@ -98,8 +106,8 @@ export default function HodManagementPage() {
                   </div>
                 </div>
 
-                <Button 
-                  variant={currentHod ? 'outline' : 'default'} 
+                <Button
+                  variant={currentHod ? 'outline' : 'default'}
                   className="w-full gap-2 rounded-xl text-sm font-medium shadow-xs"
                   onClick={() => {
                     setSelectedDeptId(dept.id);
@@ -116,9 +124,9 @@ export default function HodManagementPage() {
 
         {(!departments || departments.length === 0) && (
           <div className="col-span-full">
-            <EmptyState 
-              title="No departments found" 
-              description="Create departments first to assign HODs." 
+            <EmptyState
+              title="No departments found"
+              description="Create departments first to assign HODs."
               icon={UserCog}
               actionLabel="Create Department"
             />
@@ -150,8 +158,8 @@ export default function HodManagementPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSelectedDeptId(null)}>Cancel</Button>
-            <Button 
-              onClick={handleAssign} 
+            <Button
+              onClick={handleAssign}
               disabled={!selectedFacultyId || assignHodMutation.isPending}
             >
               {assignHodMutation.isPending ? 'Assigning...' : 'Save Changes'}

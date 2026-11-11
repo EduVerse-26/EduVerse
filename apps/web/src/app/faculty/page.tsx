@@ -1,7 +1,13 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { getAssignments, getQuizzes, getCodingExams, getFacultyTimetable } from '@eduverse/api';
+import { getTodayClassesAction } from '@/lib/attendance-actions';
+import { listAssignmentsAction } from '@/lib/assignment-actions';
+import { YEAR_LABELS } from '@/lib/resource-audience';
+import { formatMinutes, toMinutes } from '@/lib/attendance-rules';
+import { useServerAuth } from '@/lib/use-server-auth';
+import { useAuth } from '@/lib/auth-context';
+import { listQuizzesAction, listCodingExamsAction } from '@/lib/assessments-actions';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -11,14 +17,22 @@ import {
 import Link from 'next/link';
 
 export default function FacultyDashboard() {
-  const { data: assignments } = useQuery({ queryKey: ['assignments'], queryFn: () => getAssignments() });
-  const { data: quizzes } = useQuery({ queryKey: ['quizzes'], queryFn: () => getQuizzes() });
-  const { data: codingExams } = useQuery({ queryKey: ['codingExams'], queryFn: () => getCodingExams() });
-  const { data: timetable } = useQuery({ queryKey: ['facultyTimetable', 'fac-1'], queryFn: () => getFacultyTimetable('fac-1') });
+  const { user } = useAuth();
+  const { auth } = useServerAuth();
+  const { data: assignments } = useQuery({ queryKey: ['facultyAssignments', user?.id], queryFn: async () => { const r = await listAssignmentsAction(auth); return r.success ? r.data : []; }, enabled: !!user?.id });
+  const { data: quizzes } = useQuery({ queryKey: ['facultyQuizzes', user?.id], queryFn: async () => { const r = await listQuizzesAction(auth); return r.success ? r.data : []; }, enabled: !!user?.id });
+  const { data: codingExams } = useQuery({ queryKey: ['facultyCodingExams', user?.id], queryFn: async () => { const r = await listCodingExamsAction(auth); return r.success ? r.data : []; }, enabled: !!user?.id });
+  // Today's classes in campus time (IST), with attendance status — same source as Post Attendance
+  const { data: todayResult } = useQuery({ queryKey: ['todayClasses'], queryFn: () => getTodayClassesAction(auth), enabled: !!user?.id, refetchInterval: 60_000 });
+  const todayInfo = todayResult?.success ? todayResult.data : null;
 
   const pendingEval = assignments?.reduce((acc, a) => acc + (a.totalSubmissions - a.evaluatedCount), 0) || 0;
-  const today = new Date().toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
-  const todayClasses = timetable?.filter(s => s.day === today && s.type !== 'break') || [];
+  const today = todayInfo?.weekday || new Date().toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+  const todayClasses = todayInfo?.classes || [];
+  const toPost = todayClasses.filter(c => !c.posted && c.window !== 'closed' && !(c.role === 'owner' && c.assignedTo)).length;
+  const now = Date.now();
+  const liveQuizzes = quizzes?.filter(q => q.isPublished && (!q.endTime || new Date(q.endTime).getTime() > now)).length || 0;
+  const liveExams = codingExams?.filter(e => e.isPublished && (!e.endTime || new Date(e.endTime).getTime() > now)).length || 0;
 
   const stats = [
     {
@@ -31,12 +45,12 @@ export default function FacultyDashboard() {
       badgeVariant: 'warning' as const,
     },
     {
-      label: 'Active Quizzes',
+      label: 'Quizzes',
       value: quizzes?.length || 0,
       icon: HelpCircle,
       iconColor: 'text-violet-600 dark:text-violet-400',
       iconBg: 'bg-violet-500/10',
-      sub: 'Continuous assessment',
+      sub: `${liveQuizzes} published & open`,
       badgeVariant: 'outline' as const,
     },
     {
@@ -45,16 +59,16 @@ export default function FacultyDashboard() {
       icon: Code2,
       iconColor: 'text-emerald-600 dark:text-emerald-400',
       iconBg: 'bg-emerald-500/10',
-      sub: 'Lab examinations',
+      sub: `${liveExams} published & open`,
       badgeVariant: 'success' as const,
     },
     {
-      label: "Today's Lectures",
+      label: "Today's Classes",
       value: todayClasses.length,
       icon: Calendar,
       iconColor: 'text-amber-600 dark:text-amber-400',
       iconBg: 'bg-amber-500/10',
-      sub: `Scheduled for ${today}`,
+      sub: todayClasses.length ? `${todayClasses.filter(c => c.posted).length} attendance posted` : `Nothing on ${today}`,
       badgeVariant: 'outline' as const,
     },
   ];
@@ -66,11 +80,11 @@ export default function FacultyDashboard() {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-primary">Faculty Portal</span>
-            <span className="text-xs text-muted-foreground">• Academic Session 2026</span>
+            <span className="text-xs text-muted-foreground">• {new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">Welcome back, Professor</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">Welcome back{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</h2>
           <p className="text-sm text-muted-foreground max-w-xl">
-            You have {todayClasses.length} lectures scheduled today and {pendingEval} student submissions awaiting evaluation.
+            You have {todayClasses.length} class{todayClasses.length === 1 ? '' : 'es'} today{toPost ? ` (${toPost} still to post attendance)` : ''} and {pendingEval} submission{pendingEval === 1 ? '' : 's'} awaiting evaluation.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -132,30 +146,32 @@ export default function FacultyDashboard() {
               </div>
             ) : (
               <div className="space-y-3">
-                {todayClasses.map((slot) => (
-                  <div
-                    key={slot.id}
-                    className="flex items-center justify-between p-3.5 rounded-xl border border-border/70 bg-muted/20 hover:bg-muted/40 transition-colors"
+                {todayClasses.map((cls) => (
+                  <Link
+                    key={cls.slotId}
+                    href="/faculty/attendance/post"
+                    className="flex items-center justify-between p-3.5 rounded-xl border border-border/70 bg-muted/20 hover:bg-muted/40 transition-colors gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-14 text-center shrink-0">
-                        <p className="text-xs font-semibold text-foreground">Period {slot.period}</p>
-                        <p className="text-[11px] font-mono text-muted-foreground">{slot.startTime}</p>
+                      <div className="w-16 text-center shrink-0">
+                        <p className="text-xs font-semibold text-foreground">{formatMinutes(toMinutes(cls.startTime))}</p>
+                        {cls.endTime && <p className="text-[10px] font-mono text-muted-foreground">to {formatMinutes(toMinutes(cls.endTime))}</p>}
                       </div>
                       <div className="w-px h-8 bg-border/60 shrink-0" />
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-foreground truncate">{slot.courseName}</p>
+                        <p className="text-sm font-semibold text-foreground truncate">{cls.missingCourse ? 'Course not set' : `${cls.courseCode} • ${cls.courseName}`}</p>
                         <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                          <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{slot.room}</span>
-                          <span>•</span>
-                          <span>{slot.batch || 'Batch A'}</span>
+                          <span>{YEAR_LABELS[cls.academicYear]} • Sec {cls.section}</span>
+                          {cls.room && <><span>•</span><span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{cls.room}</span></>}
                         </div>
                       </div>
                     </div>
-                    <Badge variant={slot.type === 'lab' ? 'info' : 'outline'} className="text-xs capitalize shrink-0">
-                      {slot.type}
-                    </Badge>
-                  </div>
+                    {cls.posted ? <Badge variant="success" className="text-[10px] shrink-0">Posted {cls.presentCount}/{cls.totalStudents}</Badge>
+                      : cls.role === 'owner' && cls.assignedTo ? <Badge variant="info" className="text-[10px] shrink-0">Assigned</Badge>
+                      : cls.window === 'open' ? <Badge variant="warning" className="text-[10px] shrink-0">Post now</Badge>
+                      : cls.window === 'closed' ? <Badge variant="destructive" className="text-[10px] shrink-0">Not posted</Badge>
+                      : <Badge variant="outline" className="text-[10px] shrink-0">Opens {cls.opensAtLabel}</Badge>}
+                  </Link>
                 ))}
               </div>
             )}
@@ -171,7 +187,7 @@ export default function FacultyDashboard() {
           <CardContent>
             <div className="grid grid-cols-2 gap-3">
               {[
-                { label: 'Mark Attendance', href: '/faculty/attendance', icon: CheckSquare, color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10' },
+                { label: 'Post Attendance', href: '/faculty/attendance/post', icon: CheckSquare, color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10' },
                 { label: 'Upload Materials', href: '/faculty/resources', icon: BookOpen, color: 'text-blue-600 dark:text-blue-400 bg-blue-500/10' },
                 { label: 'Create Assignment', href: '/faculty/assignments/create', icon: FileText, color: 'text-indigo-600 dark:text-indigo-400 bg-indigo-500/10' },
                 { label: 'Build Quiz', href: '/faculty/quizzes', icon: HelpCircle, color: 'text-violet-600 dark:text-violet-400 bg-violet-500/10' },

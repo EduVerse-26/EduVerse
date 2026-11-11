@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { getAdminDepartments, createAdminDepartment, updateAdminDepartment, deleteAdminDepartment, getAdminUsers } from '@eduverse/api';
+import { listDepartmentsAction, createDepartmentAction, deleteDepartmentAction } from '@/lib/admin-data-actions';
+import { useServerAuth } from '@/lib/use-server-auth';
+const unwrap = <T,>(r: { success: true; data: T } | { success: false; error: string }) => { if (!r.success) throw new Error(r.error); return r.data; };
 import { createDepartmentSchema, type CreateDepartmentFormData } from '@eduverse/validation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,34 +23,33 @@ export default function DepartmentsPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const { data: departments, isLoading } = useQuery({ 
-    queryKey: ['adminDepartments'], 
-    queryFn: () => getAdminDepartments() 
-  });
-
-  const { data: users } = useQuery({
-    queryKey: ['adminAllUsers'],
-    queryFn: () => getAdminUsers()
+  const { auth, ready } = useServerAuth();
+  const { data: departments, isLoading } = useQuery({
+    queryKey: ['adminDepartments'],
+    queryFn: async () => unwrap(await listDepartmentsAction(auth)),
+    enabled: ready,
   });
 
   const createDeptMutation = useMutation({
-    mutationFn: async (deptData: any) => {
-      return createAdminDepartment(deptData);
-    },onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['departments'] });
+    mutationFn: async (deptData: { name: string; code: string }) => unwrap(await createDepartmentAction(auth, deptData)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['adminDepartments'] });
+      queryClient.invalidateQueries({ queryKey: ['adminDashboard'] });
       toast.success('Department created successfully');
       setIsDialogOpen(false);
       reset();
     },
+    onError: (e: Error) => toast.error(e.message || 'Could not create the department.'),
   });
 
   const deleteDeptMutation = useMutation({
-    mutationFn: async (id: string) => {
-      return deleteAdminDepartment(id);
-    },onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['departments'] });
+    mutationFn: async (id: string) => unwrap(await deleteDepartmentAction(auth, id)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['adminDepartments'] });
+      queryClient.invalidateQueries({ queryKey: ['adminDashboard'] });
       toast.success('Department deleted');
     },
+    onError: (e: Error) => toast.error(e.message || 'Could not delete the department.'),
   });
 
   const { register, handleSubmit, formState: { errors }, reset } = useForm<CreateDepartmentFormData>({

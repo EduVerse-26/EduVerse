@@ -7,7 +7,10 @@ import { Label } from '@/components/ui/label';
 import { Settings, Save, ShieldCheck, Mail, Database, Check } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getAdminSettings, updateAdminSettings } from '@eduverse/api';
+import { getSettingsAction, updateSettingsAction } from '@/lib/admin-data-actions';
+import { useServerAuth } from '@/lib/use-server-auth';
+import { toast } from 'sonner';
+const unwrap = <T,>(r: { success: true; data: T } | { success: false; error: string }) => { if (!r.success) throw new Error(r.error); return r.data; };
 
 export default function SettingsPage() {
   const queryClient = useQueryClient();
@@ -19,9 +22,11 @@ export default function SettingsPage() {
     academic_year: ''
   });
 
+  const { auth, ready } = useServerAuth();
   const { data: settings, isLoading } = useQuery({
     queryKey: ['adminSettings'],
-    queryFn: () => getAdminSettings()
+    queryFn: async () => unwrap(await getSettingsAction(auth)),
+    enabled: ready,
   });
 
   useEffect(() => {
@@ -35,15 +40,13 @@ export default function SettingsPage() {
   }, [settings]);
 
   const updateSettingsMutation = useMutation({
-    mutationFn: async (data: any) => {
-      // The settings table has a single row with ID '00000000-0000-0000-0000-000000000000'
-      return updateAdminSettings('00000000-0000-0000-0000-000000000000', data);
-    },
+    mutationFn: async (data: any) => unwrap(await updateSettingsAction(auth, data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['adminSettings'] });
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
-    }
+    },
+    onError: (e: Error) => toast.error(e.message || 'Could not save settings.'),
   });
 
   const handleSave = () => {
@@ -118,29 +121,29 @@ export default function SettingsPage() {
             <CardContent className="px-6 pb-6 space-y-4">
               <div className="grid gap-2">
                 <Label htmlFor="instName" className="text-xs font-semibold text-foreground">Institution Name</Label>
-                <Input 
-                  id="instName" 
+                <Input
+                  id="instName"
                   value={formData.institution_name}
                   onChange={(e) => setFormData({ ...formData, institution_name: e.target.value })}
-                  className="h-10 rounded-xl border-border/80 text-sm shadow-xs" 
+                  className="h-10 rounded-xl border-border/80 text-sm shadow-xs"
                 />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="instEmail" className="text-xs font-semibold text-foreground">Contact Email</Label>
-                <Input 
-                  id="instEmail" 
+                <Input
+                  id="instEmail"
                   value={formData.contact_email}
                   onChange={(e) => setFormData({ ...formData, contact_email: e.target.value })}
-                  className="h-10 rounded-xl border-border/80 text-sm shadow-xs" 
+                  className="h-10 rounded-xl border-border/80 text-sm shadow-xs"
                 />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="academicYear" className="text-xs font-semibold text-foreground">Current Academic Year</Label>
-                <Input 
-                  id="academicYear" 
+                <Input
+                  id="academicYear"
                   value={formData.academic_year}
                   onChange={(e) => setFormData({ ...formData, academic_year: e.target.value })}
-                  className="h-10 rounded-xl border-border/80 text-sm shadow-xs" 
+                  className="h-10 rounded-xl border-border/80 text-sm shadow-xs"
                 />
               </div>
             </CardContent>
@@ -170,8 +173,8 @@ export default function SettingsPage() {
           </Card>
 
           <div className="flex justify-end pt-2">
-            <Button 
-              onClick={handleSave} 
+            <Button
+              onClick={handleSave}
               disabled={updateSettingsMutation.isPending || isLoading}
               className="gap-2 rounded-xl text-sm font-medium shadow-xs"
             >

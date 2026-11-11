@@ -1,7 +1,19 @@
 'use server';
 
-import { createAdminClient } from '@eduverse/api/src/supabase';
-import { UserRole } from '@eduverse/types';
+import { createAdminClient, isSupabaseConfigured, registerLocalAccount, deleteLocalAccount } from '@eduverse/api';
+import { UserRole, User } from '@eduverse/types';
+import { sendHodCredentialsEmail, sendAccountDeletedEmail, getEmailTransportInfo, sendTestEmail, type SendEmailResult } from '../../../lib/email-service';
+import { mockUsers, mockDepartments } from '@eduverse/api/src/mock-data';
+
+// Helper to generate a secure temporary password if none provided
+function generateTemporaryPassword(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#%';
+  let pass = 'Hod@';
+  for (let i = 0; i < 6; i++) {
+    pass += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return pass;
+}
 
 export async function createAdminUserAction(input: {
   name: string;
@@ -11,42 +23,297 @@ export async function createAdminUserAction(input: {
   phone?: string;
   departmentId?: string;
 }) {
-  const supabase = createAdminClient();
+  // Enforce that Admin can ONLY create HOD accounts
+  if (input.role !== 'hod') {
+    return { 
+      success: false, 
+      error: 'Security Policy: Administrators are exclusively authorized to create Head of Department (HOD) accounts.' 
+    };
+  }
 
-  // 1. Create auth user
-  const { data: authData, error: authErr } = await supabase.auth.admin.createUser({
-    email: input.email,
-    password: input.password || 'password', // Default password if not provided
-    email_confirm: true,
+  const temporaryPassword = input.password?.trim() || generateTemporaryPassword();
+  const normalizedEmail = input.email.trim().toLowerCase();
+
+  // Find department name if departmentId was provided
+  let departmentName = '';
+  if (input.departmentId) {
+    const dept = mockDepartments.find(d => d.id === input.departmentId);
+    if (dept) departmentName = dept.name;
+  }
+
+  // 1. Supabase Mode
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createAdminClient();
+
+      if (input.departmentId) {
+        const { data: deptData } = await supabase.from('departments').select('name').eq('id', input.departmentId).single();
+        if (deptData?.name) departmentName = deptData.name;
+      }
+
+      // Create auth user with temporary password
+      const { data: authData, error: authErr } = await supabase.auth.admin.createUser({
+        email: normalizedEmail,
+        password: temporaryPassword,
+        email_confirm: true,
+      });
+
+      if (authErr && !authErr.message.includes('already exists') && !authErr.message.includes('already been registered')) {
+        return { success: false, error: authErr.message };
+      }
+
+      let userId = authData?.user?.id;
+      if (!userId && (authErr?.message.includes('already exists') || authErr?.message.includes('already been registered'))) {
+        const list = await supabase.auth.admin.listUsers();
+        userId = list.data.users.find((u: any) => u.email === normalizedEmail)?.id;
+      }
+
+      if (!userId) {
+        return { success: false, error: 'Could not create or find auth user in Supabase.' };
+      }
+
+      // Create or update profile with must_change_password: true
+      const { error: profileErr } = await supabase.from('profiles').upsert({
+        id: userId,
+        full_name: input.name,
+        email: normalizedEmail,
+        role: 'hod',
+        department_id: input.departmentId || null,
+        status: 'active',
+        must_change_password: true,
+      });
+
+      if (profileErr) {
+        return { success: false, error: profileErr.message };
+      }
+
+      // If department selected, automatically assign as HOD of that department
+      if (input.departmentId) {
+        await supabase.from('departments').update({ hod_id: userId }).eq('id', input.departmentId);
+      }
+
+      // Send credentials email to HOD's original email address
+      const emailResult = await sendHodCredentialsEmail({
+        name: input.name,
+        email: normalizedEmail,
+        temporaryPassword,
+        departmentName,
+        loginUrl: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/hod/login`,
+      });
+
+      return { 
+        success: true, 
+        hod: {
+          id: userId,
+          name: input.name,
+          email: normalizedEmail,
+          temporaryPassword,
+          departmentName,
+        },
+        emailResult,
+      };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to create HOD in Supabase.' };
+    }
+  }
+
+  // 2. Local / Development Mode
+  const newId = `usr-hod-${Date.now()}`;
+  const newHodUser: User = {
+    id: newId,
+    name: input.name,
+    email: normalizedEmail,
+    role: 'hod',
+    phone: input.phone || '',
+    departmentId: input.departmentId,
+    departmentName: departmentName || undefined,
+    createdAt: new Date().toISOString(),
+    isActive: true,
+    mustChangePassword: true,
+  };
+
+  // Add to mockUsers
+  const existingIdx = mockUsers.findIndex(u => u.email.toLowerCase() === normalizedEmail);
+  if (existingIdx !== -1) {
+    mockUsers[existingIdx] = { ...mockUsers[existingIdx], ...newHodUser };
+  } else {
+    mockUsers.unshift(newHodUser);
+  }
+
+  // Store in local accounts registry for local auth & password change
+  registerLocalAccount({
+    id: newId,
+    email: normalizedEmail,
+    name: input.name,
+    password: temporaryPassword,
+    role: 'hod',
+    mustChangePassword: true,
+    departmentId: input.departmentId,
+    departmentName,
   });
 
-  if (authErr && !authErr.message.includes('already exists') && !authErr.message.includes('already been registered')) {
-    return { success: false, error: authErr.message };
+  // If department specified, assign in mockDepartments
+  if (input.departmentId) {
+    const deptIdx = mockDepartments.findIndex(d => d.id === input.departmentId);
+    if (deptIdx !== -1) {
+      mockDepartments[deptIdx].hodId = newId;
+      mockDepartments[deptIdx].hodName = input.name;
+    }
   }
 
-  let userId = authData?.user?.id;
-  if (!userId && (authErr?.message.includes('already exists') || authErr?.message.includes('already been registered'))) {
-    userId = (await supabase.auth.admin.listUsers()).data.users.find((u: any) => u.email === input.email)?.id;
-  }
+  // Dispatch credentials email to original email address
+  const emailResult = await sendHodCredentialsEmail({
+    name: input.name,
+    email: normalizedEmail,
+    temporaryPassword,
+    departmentName,
+    loginUrl: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/hod/login`,
+  });
 
+  return { 
+    success: true, 
+    hod: {
+      id: newId,
+      name: input.name,
+      email: normalizedEmail,
+      temporaryPassword,
+      departmentName,
+    },
+    emailResult,
+  };
+}
+
+/**
+ * Permanently deletes a user from Supabase Auth & Database (or local fallback),
+ * clears department HOD assignment if applicable, and sends account removal email to the user.
+ */
+export async function deleteAdminUserAction(userId: string) {
   if (!userId) {
-    return { success: false, error: 'Could not create or find auth user.' };
+    return { success: false, error: 'User ID is required' };
   }
 
-  // 2. Create profile
-  const { error: profileErr } = await supabase.from('profiles').upsert({
-    id: userId,
-    full_name: input.name,
-    email: input.email,
-    role: input.role,
-    department_id: input.departmentId || null,
-    status: 'active',
-    must_change_password: input.role === 'hod' ? true : false,
+  // 1. Supabase Mode
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = createAdminClient();
+
+      // Retrieve user info first for notification
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .single();
+
+      const userName = profile?.full_name || 'User';
+      const userEmail = profile?.email || '';
+      const userRole = profile?.role || 'user';
+
+      // Clear any department HOD assignments for this user
+      await supabase
+        .from('departments')
+        .update({ hod_id: null })
+        .eq('hod_id', userId);
+
+      // Delete from profiles table
+      const { error: profileErr } = await supabase
+        .from('profiles')
+        .delete()
+        .eq('id', userId);
+
+      if (profileErr) {
+        console.warn('Profile delete notice:', profileErr.message);
+      }
+
+      // Delete from Supabase Auth (auth.users)
+      const { error: authErr } = await supabase.auth.admin.deleteUser(userId);
+      if (authErr && !authErr.message.includes('not found') && !authErr.message.includes('does not exist')) {
+        console.warn('Auth user delete notice:', authErr.message);
+      }
+
+      // Send deletion notice email to original email address if email exists
+      let emailResult = null;
+      if (userEmail) {
+        emailResult = await sendAccountDeletedEmail({
+          name: userName,
+          email: userEmail,
+          role: userRole,
+        });
+      }
+
+      return {
+        success: true,
+        deletedUser: { id: userId, name: userName, email: userEmail, role: userRole },
+        emailResult,
+      };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to delete user from database' };
+    }
+  }
+
+  // 2. Local / Development Mode
+  const existingIdx = mockUsers.findIndex(u => u.id === userId);
+  let userName = 'User';
+  let userEmail = '';
+  let userRole = 'user';
+
+  if (existingIdx !== -1) {
+    const u = mockUsers[existingIdx];
+    userName = u.name;
+    userEmail = u.email;
+    userRole = u.role;
+    mockUsers.splice(existingIdx, 1);
+  }
+
+  // Remove from local accounts registry
+  deleteLocalAccount(userId);
+  if (userEmail) {
+    deleteLocalAccount(userEmail);
+  }
+
+  // Clear from mock departments if this user was an HOD
+  mockDepartments.forEach(dept => {
+    if (dept.hodId === userId) {
+      dept.hodId = undefined;
+      dept.hodName = undefined;
+    }
   });
 
-  if (profileErr) {
-    return { success: false, error: profileErr.message };
+  // Send deletion notice email to original email address
+  let emailResult = null;
+  if (userEmail) {
+    emailResult = await sendAccountDeletedEmail({
+      name: userName,
+      email: userEmail,
+      role: userRole,
+    });
   }
 
-  return { success: true };
+  return {
+    success: true,
+    deletedUser: { id: userId, name: userName, email: userEmail, role: userRole },
+    emailResult,
+  };
+}
+
+/**
+ * Returns current email provider and status.
+ */
+export async function getEmailStatusAction() {
+  return getEmailTransportInfo();
+}
+
+/**
+ * Sends a test email to verify that emails reach original inboxes.
+ */
+export async function sendTestEmailAction(email: string): Promise<SendEmailResult> {
+  if (!email?.trim()) {
+    return {
+      success: false,
+      mode: 'development' as const,
+      recipient: '',
+      error: 'Recipient email address is required.',
+      statusMessage: 'Recipient email address is required.',
+    };
+  }
+  return sendTestEmail(email.trim());
 }

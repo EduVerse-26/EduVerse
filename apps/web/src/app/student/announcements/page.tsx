@@ -1,14 +1,21 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { getAnnouncements } from '@eduverse/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Megaphone, Calendar, User } from 'lucide-react';
 import { formatDate, getRelativeTime } from '@eduverse/utils';
+import { useServerAuth } from '@/lib/use-server-auth';
+import { listAnnouncementsAction } from '@/lib/announcement-actions';
+import { AnnouncementBody } from '@/components/announcements/announcement-body';
 
 export default function StudentAnnouncementsPage() {
-  const { data: announcements } = useQuery({ queryKey: ['announcements'], queryFn: () => getAnnouncements() });
+  const { auth, ready } = useServerAuth();
+  const { data: announcements, isLoading } = useQuery({
+    queryKey: ['announcementsFeed', 'received'],
+    queryFn: async () => { const r = await listAnnouncementsAction(auth); return r.success ? r.data.received : []; },
+    enabled: ready,
+  });
 
   return (
     <div className="space-y-6">
@@ -23,6 +30,15 @@ export default function StudentAnnouncementsPage() {
       </div>
 
       <div className="space-y-3">
+        {!isLoading && !announcements?.length && (
+          <Card className="border border-border/70">
+            <CardContent className="py-14 text-center">
+              <Megaphone className="w-8 h-8 mx-auto text-muted-foreground mb-2" />
+              <p className="text-sm font-semibold">No announcements yet</p>
+              <p className="text-xs text-muted-foreground mt-1">Notices addressed to students will appear here.</p>
+            </CardContent>
+          </Card>
+        )}
         {announcements?.map((ann) => {
           const isUrgent = ann.priority === 'urgent';
           const isHigh = ann.priority === 'high';
@@ -56,8 +72,8 @@ export default function StudentAnnouncementsPage() {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-semibold text-sm text-foreground">{ann.title}</h3>
-                        <Badge variant="outline" className="text-[10px] capitalize">
-                          {ann.scope}
+                        <Badge variant="outline" className="text-[10px]">
+                          {ann.departmentName || 'Institution'}
                         </Badge>
                         {isUrgent && <Badge variant="destructive" className="text-[10px]">URGENT</Badge>}
                         {isHigh && <Badge variant="warning" className="text-[10px]">HIGH PRIORITY</Badge>}
@@ -65,7 +81,7 @@ export default function StudentAnnouncementsPage() {
                       <span className="text-xs text-muted-foreground shrink-0">{getRelativeTime(ann.createdAt)}</span>
                     </div>
 
-                    <p className="text-xs text-muted-foreground leading-relaxed">{ann.content}</p>
+                    <AnnouncementBody announcement={ann} />
 
                     <div className="flex items-center gap-3 pt-1 text-[11px] text-muted-foreground/80">
                       <span className="flex items-center gap-1">

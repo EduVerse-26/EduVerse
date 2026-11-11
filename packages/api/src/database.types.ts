@@ -122,6 +122,62 @@ export interface Database {
           updated_at?: string
         }
       }
+      resources: {
+        Row: {
+          id: string
+          title: string
+          description: string | null
+          course_id: string | null
+          course_name: string | null
+          course_code: string | null
+          type: string
+          file_url: string | null
+          file_name: string | null
+          file_size: number | null
+          file_key: string | null
+          storage_provider: string | null
+          uploaded_by: string | null
+          uploaded_by_name: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          title: string
+          description?: string | null
+          course_id?: string | null
+          course_name?: string | null
+          course_code?: string | null
+          type?: string
+          file_url?: string | null
+          file_name?: string | null
+          file_size?: number | null
+          file_key?: string | null
+          storage_provider?: string | null
+          uploaded_by?: string | null
+          uploaded_by_name?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          title?: string
+          description?: string | null
+          course_id?: string | null
+          course_name?: string | null
+          course_code?: string | null
+          type?: string
+          file_url?: string | null
+          file_name?: string | null
+          file_size?: number | null
+          file_key?: string | null
+          storage_provider?: string | null
+          uploaded_by?: string | null
+          uploaded_by_name?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+      }
     }
     Views: {
       department_stats_view: {

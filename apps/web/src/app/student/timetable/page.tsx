@@ -1,8 +1,11 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { getTimetable } from '@eduverse/api';
-import { DAYS_OF_WEEK, PERIODS } from '@eduverse/config';
+import { DAYS_OF_WEEK } from '@eduverse/config';
+import { useServerAuth } from '@/lib/use-server-auth';
+import { getStudentTimetableAction } from '@/lib/timetable-actions';
+import { YEAR_LABELS } from '@/lib/resource-audience';
+import { campusNow, formatMinutes, toMinutes } from '@/lib/attendance-rules';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -11,12 +14,16 @@ import { useState } from 'react';
 
 export default function StudentTimetablePage() {
   const [view, setView] = useState<'weekly' | 'daily'>('weekly');
-  const { data: timetable } = useQuery({
-    queryKey: ['timetable', '2024', 'A'],
-    queryFn: () => getTimetable('2024', 'A'),
-  });
+  const { auth, ready } = useServerAuth();
+  // My class only (year & section from my profile), with my year's period timings
+  const { data: result } = useQuery({ queryKey: ['studentTimetable'], queryFn: () => getStudentTimetableAction(auth), enabled: ready });
+  const timetable = result?.success ? result.data : null;
+  const PERIODS = (timetable?.periods || []).map(p => ({
+    period: p.period, isBreak: p.isBreak,
+    start: formatMinutes(toMinutes(p.startTime)), end: formatMinutes(toMinutes(p.endTime)),
+  }));
 
-  const today = new Date().toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+  const today = campusNow().weekday;
 
   return (
     <div className="space-y-6">
@@ -24,7 +31,9 @@ export default function StudentTimetablePage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground">Timetable & Schedule</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">Your academic schedule for Section A • Semester 3</p>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {timetable?.academicYear ? `Your weekly schedule • ${YEAR_LABELS[timetable.academicYear]}${timetable.section ? ` • Section ${timetable.section}` : ''}` : 'Your weekly schedule'}
+          </p>
         </div>
         <Tabs value={view} onValueChange={(v) => setView(v as 'weekly' | 'daily')}>
           <TabsList className="bg-muted/70 p-1">
@@ -34,7 +43,15 @@ export default function StudentTimetablePage() {
         </Tabs>
       </div>
 
-      {view === 'weekly' ? (
+      {result && !result.success && <p className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{result.error}</p>}
+      {timetable && (!timetable.academicYear || !timetable.section) && (
+        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">Your year and section aren&apos;t set on your profile yet. Ask your HOD to update them.</CardContent></Card>
+      )}
+      {timetable?.academicYear && timetable.section && !timetable.slots.length && (
+        <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">Your timetable hasn&apos;t been published yet. It appears here once your HOD adds it.</CardContent></Card>
+      )}
+
+      {!timetable?.slots.length ? null : view === 'weekly' ? (
         /* Modern Calendar Grid View */
         <Card className="border border-border/70 overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
@@ -119,6 +136,11 @@ export default function StudentTimetablePage() {
                                 </div>
                               </div>
                             )
+                          ) : period.isBreak ? (
+                            <div className="h-full min-h-[64px] flex items-center justify-center rounded-xl bg-muted/40 border border-dashed border-border/60 text-muted-foreground/60 text-xs">
+                              <Coffee className="w-3.5 h-3.5 mr-1" />
+                              <span>Break</span>
+                            </div>
                           ) : (
                             <div className="h-full min-h-[64px] flex items-center justify-center text-muted-foreground/30 text-xs">
                               —

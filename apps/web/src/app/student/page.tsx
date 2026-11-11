@@ -1,10 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import {
-  getStudentAttendance, getAssignments, getQuizzes, getCodingExams,
-  getStudentPerformance, getNotifications, getAnnouncements
-} from '@eduverse/api';
+import { getStudentDashboardAction } from '@/lib/dashboard-actions';
+import { YEAR_LABELS } from '@/lib/resource-audience';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -13,29 +11,44 @@ import {
 } from 'lucide-react';
 import { getTimeRemaining } from '@eduverse/utils';
 import Link from 'next/link';
+import { listQuizzesAction, listCodingExamsAction } from '@/lib/assessments-actions';
+import { listAssignmentsAction } from '@/lib/assignment-actions';
+import { useServerAuth } from '@/lib/use-server-auth';
+import { useNotifications } from '@/lib/use-notifications';
+import { listAnnouncementsAction } from '@/lib/announcement-actions';
 
 export default function StudentDashboard() {
-  const { data: attendance } = useQuery({ queryKey: ['studentAttendance', 'stu-1'], queryFn: () => getStudentAttendance('stu-1') });
-  const { data: assignments } = useQuery({ queryKey: ['assignments'], queryFn: () => getAssignments() });
-  const { data: quizzes } = useQuery({ queryKey: ['quizzes'], queryFn: () => getQuizzes() });
-  const { data: codingExams } = useQuery({ queryKey: ['codingExams'], queryFn: () => getCodingExams() });
-  const { data: performance } = useQuery({ queryKey: ['performance', 'stu-1'], queryFn: () => getStudentPerformance('stu-1') });
-  const { data: notifications } = useQuery({ queryKey: ['notifications', 'usr-stu-1'], queryFn: () => getNotifications('usr-stu-1') });
-  const { data: announcements } = useQuery({ queryKey: ['announcements'], queryFn: () => getAnnouncements() });
+  const { auth, ready } = useServerAuth();
+  // Attendance, scores and tests-to-take, computed on the server from real records
+  const { data: dashResult } = useQuery({ queryKey: ['studentDashboard'], queryFn: () => getStudentDashboardAction(auth), enabled: ready });
+  const dash = dashResult?.success ? dashResult.data : null;
+  const attendance = dash?.attendance.courses.map(c => ({
+    ...c, status: c.percentage >= 75 ? 'safe' as const : c.percentage >= 65 ? 'warning' as const : 'critical' as const,
+  }));
+  const { data: assignments } = useQuery({ queryKey: ['studentAssignments', 'dash'], queryFn: async () => { const r = await listAssignmentsAction(auth); return r.success ? r.data : []; }, enabled: ready });
+  const { data: quizzes } = useQuery({ queryKey: ['quizzes'], queryFn: async () => { const r = await listQuizzesAction(auth); return r.success ? r.data : []; }, enabled: ready });
+  const { data: codingExams } = useQuery({ queryKey: ['codingExams'], queryFn: async () => { const r = await listCodingExamsAction(auth); return r.success ? r.data : []; }, enabled: ready });
+  const { unread: unreadNotifs } = useNotifications();
+  const { data: announcements } = useQuery({ queryKey: ['announcementsFeed', 'received'], queryFn: async () => { const r = await listAnnouncementsAction(auth); return r.success ? r.data.received : []; }, enabled: ready });
 
-  const overallAttendance = attendance ? Math.round(attendance.reduce((a, c) => a + c.percentage, 0) / attendance.length) : 0;
-  const pendingAssignments = assignments?.filter(a => new Date(a.deadline) > new Date()).length || 0;
-  const unreadNotifs = notifications?.filter(n => !n.isRead).length || 0;
+  const held = dash?.attendance.held || 0;
+  const overallAttendance = dash?.attendance.overall ?? 0;
+  const pending = (assignments || [])
+    .filter(a => !a.mySubmission && new Date(a.deadline) > new Date())
+    .sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime());
+  const pendingAssignments = pending.length;
+  const firstName = (dash?.profile.name || '').split(' ')[0];
+  const classLine = dash?.profile.academicYear ? `${YEAR_LABELS[dash.profile.academicYear]}${dash.profile.section ? ` • Section ${dash.profile.section}` : ''}` : '';
 
   const stats = [
     {
       label: 'Overall Attendance',
-      value: `${overallAttendance}%`,
+      value: held ? `${overallAttendance}%` : '—',
       icon: ClipboardCheck,
       iconColor: 'text-emerald-600 dark:text-emerald-400',
       iconBg: 'bg-emerald-500/10',
-      sub: overallAttendance >= 75 ? 'On Track' : 'Below Threshold',
-      badgeVariant: overallAttendance >= 75 ? ('success' as const) : ('destructive' as const),
+      sub: held ? `${dash?.attendance.present} of ${held} classes attended` : 'No attendance posted yet',
+      badgeVariant: !held ? ('outline' as const) : overallAttendance >= 75 ? ('success' as const) : ('destructive' as const),
     },
     {
       label: 'Pending Tasks',
@@ -43,25 +56,27 @@ export default function StudentDashboard() {
       icon: FileText,
       iconColor: 'text-blue-600 dark:text-blue-400',
       iconBg: 'bg-blue-500/10',
-      sub: `${assignments?.length || 0} total assignments`,
+      sub: `${assignments?.length || 0} assignments in total`,
       badgeVariant: 'outline' as const,
     },
     {
-      label: 'Upcoming Tests',
-      value: (quizzes?.length || 0) + (codingExams?.length || 0),
+      label: 'Tests To Take',
+      value: dash?.upcomingTests ?? 0,
       icon: Code2,
       iconColor: 'text-violet-600 dark:text-violet-400',
       iconBg: 'bg-violet-500/10',
-      sub: 'Quizzes & Coding',
+      sub: `${quizzes?.length || 0} quizzes • ${codingExams?.length || 0} coding exams`,
       badgeVariant: 'secondary' as const,
     },
     {
-      label: 'Academic Score',
-      value: `${performance?.overallMarks || 0}%`,
+      label: 'Average Score',
+      value: dash?.score.items ? `${dash.score.average}%` : '—',
       icon: TrendingUp,
       iconColor: 'text-amber-600 dark:text-amber-400',
       iconBg: 'bg-amber-500/10',
-      sub: `Trend: ${performance?.trend || 'stable'}`,
+      sub: dash?.score.items
+        ? `${dash.score.items} graded • ${dash.score.trend === 'up' ? 'Improving' : dash.score.trend === 'down' ? 'Dropping' : 'Steady'}`
+        : 'Nothing graded yet',
       badgeVariant: 'outline' as const,
     },
   ];
@@ -73,12 +88,12 @@ export default function StudentDashboard() {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-primary">Student Workspace</span>
-            <span className="text-xs text-muted-foreground">• Semester 3</span>
+            {classLine && <span className="text-xs text-muted-foreground">• {classLine}{dash?.profile.rollNumber ? ` • ${dash.profile.rollNumber}` : ''}</span>}
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">Welcome back, Arun</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">Welcome back{firstName ? `, ${firstName}` : ''}</h2>
           <p className="text-sm text-muted-foreground max-w-xl">
-            You have {pendingAssignments} pending assignments and {unreadNotifs} unread notifications.
-            Your current academic performance is on track.
+            You have {pendingAssignments} pending assignment{pendingAssignments === 1 ? '' : 's'}, {dash?.upcomingTests ?? 0} test{dash?.upcomingTests === 1 ? '' : 's'} to take and {unreadNotifs} unread notification{unreadNotifs === 1 ? '' : 's'}.
+            {held > 0 && overallAttendance < 75 && ' Your attendance is below 75% — attend your next classes.'}
           </p>
         </div>
         {unreadNotifs > 0 && (
@@ -124,15 +139,16 @@ export default function StudentDashboard() {
                 <Calendar className="w-4 h-4 text-primary" />
                 Upcoming Deadlines
               </CardTitle>
-              <p className="text-xs text-muted-foreground">Assignments requiring your immediate submission</p>
+              <p className="text-xs text-muted-foreground">Assignments you haven&apos;t submitted yet, soonest first</p>
             </div>
             <Link href="/student/assignments" className="text-xs font-medium text-primary hover:underline flex items-center gap-1">
               View all <ChevronRight className="w-3 h-3" />
             </Link>
           </CardHeader>
           <CardContent>
+            {!pending.length && <p className="text-sm text-muted-foreground text-center py-8">You&apos;re all caught up — no pending assignments.</p>}
             <div className="divide-y divide-border/60">
-              {assignments?.slice(0, 4).map((assignment) => {
+              {pending.slice(0, 4).map((assignment) => {
                 const deadline = getTimeRemaining(assignment.deadline);
                 return (
                   <Link
@@ -177,6 +193,7 @@ export default function StudentDashboard() {
             </div>
           </CardHeader>
           <CardContent>
+            {!announcements?.length && <p className="text-sm text-muted-foreground text-center py-8">No announcements yet.</p>}
             <div className="space-y-3.5">
               {announcements?.slice(0, 3).map((ann) => (
                 <div key={ann.id} className="p-3 rounded-xl border border-border/60 bg-muted/20 space-y-1.5">
@@ -185,8 +202,8 @@ export default function StudentDashboard() {
                     {ann.priority === 'urgent' && <Badge variant="destructive" className="text-[9px] py-0 px-1.5">URGENT</Badge>}
                     {ann.priority === 'high' && <Badge variant="warning" className="text-[9px] py-0 px-1.5">HIGH</Badge>}
                   </div>
-                  <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">{ann.content}</p>
-                  <p className="text-[10px] text-muted-foreground/70">{ann.authorName} • {ann.scope}</p>
+                  <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">{ann.contentText}</p>
+                  <p className="text-[10px] text-muted-foreground/70">{ann.authorName} • {ann.departmentName || 'Institution'}</p>
                 </div>
               ))}
             </div>
@@ -211,9 +228,10 @@ export default function StudentDashboard() {
           </div>
         </CardHeader>
         <CardContent>
+          {!attendance?.length && <p className="text-sm text-muted-foreground text-center py-8">No attendance has been posted for your classes yet.</p>}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {attendance?.map((subject) => (
-              <div key={subject.courseId} className="p-4 rounded-xl border border-border/70 bg-card hover:border-border transition-all space-y-3">
+              <div key={subject.key}className="p-4 rounded-xl border border-border/70 bg-card hover:border-border transition-all space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-foreground truncate">{subject.courseName}</p>
@@ -234,8 +252,8 @@ export default function StudentDashboard() {
                 </div>
 
                 <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40">
-                  <span>{subject.present} Present • {subject.absent} Absent</span>
-                  <span>{subject.totalClasses} classes</span>
+                  <span>{subject.present} Present • {subject.held - subject.present} Absent</span>
+                  <span>{subject.held} class{subject.held === 1 ? '' : 'es'}</span>
                 </div>
               </div>
             ))}

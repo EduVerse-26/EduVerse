@@ -1,114 +1,137 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { getStudentAttendance } from '@eduverse/api';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ClipboardCheck, CheckCircle2, AlertCircle, AlertTriangle } from 'lucide-react';
+import { ClipboardCheck, History } from 'lucide-react';
+import { useServerAuth } from '@/lib/use-server-auth';
+import { getStudentDashboardAction } from '@/lib/dashboard-actions';
+import { formatMinutes, toMinutes } from '@/lib/attendance-rules';
+
+const statusOf = (pct: number) => (pct >= 75 ? 'safe' : pct >= 65 ? 'warning' : 'critical') as 'safe' | 'warning' | 'critical';
+
+/** Classes needed in a row to reach 75%, or classes that can be missed while staying at 75%. */
+function guidance(present: number, held: number) {
+  if (!held) return '';
+  if (present / held >= 0.75) {
+    const canMiss = Math.floor(present / 0.75 - held);
+    return canMiss > 0 ? `You can miss ${canMiss} more class${canMiss === 1 ? '' : 'es'} and stay at 75%` : 'Attend the next class to stay above 75%';
+  }
+  const need = Math.ceil((0.75 * held - present) / 0.25);
+  return `Attend the next ${need} class${need === 1 ? '' : 'es'} in a row to reach 75%`;
+}
 
 export default function StudentAttendancePage() {
-  const { data: attendance, isLoading } = useQuery({
-    queryKey: ['studentAttendance', 'stu-1'],
-    queryFn: () => getStudentAttendance('stu-1'),
-  });
-
-  const overall = attendance ? Math.round(attendance.reduce((a, c) => a + c.percentage, 0) / attendance.length) : 0;
-  const overallStatus = overall >= 75 ? 'safe' : overall >= 65 ? 'warning' : 'critical';
+  const { auth, ready } = useServerAuth();
+  const { data: result, isLoading } = useQuery({ queryKey: ['studentDashboard'], queryFn: () => getStudentDashboardAction(auth), enabled: ready });
+  const a = result?.success ? result.data.attendance : null;
+  const overall = a?.overall ?? 0;
+  const overallStatus = statusOf(overall);
+  const loading = isLoading || !ready;
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold tracking-tight text-foreground">Attendance Overview</h2>
-        <p className="text-xs text-muted-foreground mt-0.5">Subject-level attendance tracking and eligibility monitoring</p>
+        <p className="text-xs text-muted-foreground mt-0.5">Attendance posted by your faculty, by course and by date</p>
       </div>
 
-      {/* Overall Summary Card - Uizard PM Style */}
+      {result && !result.success && <p className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{result.error}</p>}
+
       <Card className="border border-border/70 bg-card rounded-2xl shadow-xs">
         <CardContent className="p-6 md:p-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-            <div className="space-y-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Cumulative Attendance</span>
-              <p className="text-4xl font-bold tracking-tight text-foreground">{overall}%</p>
-              <div className="flex items-center gap-2 pt-1">
-                <Badge variant={overallStatus === 'safe' ? 'success' : overallStatus === 'warning' ? 'warning' : 'destructive'} className="text-xs">
-                  {overallStatus === 'safe' ? 'Eligible for Exams' : overallStatus === 'warning' ? 'Warning: Low Attendance' : 'Critical Shortage'}
-                </Badge>
-                <span className="text-xs text-muted-foreground">• Required: 75%</span>
+          {loading ? <Skeleton className="h-24 w-full" /> : !a?.held ? (
+            <div className="text-center py-6">
+              <ClipboardCheck className="w-8 h-8 mx-auto text-muted-foreground mb-2" />
+              <p className="text-sm font-semibold">No attendance posted yet</p>
+              <p className="text-xs text-muted-foreground mt-1">It appears here as soon as your faculty post attendance for your classes.</p>
+            </div>
+          ) : (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+              <div className="space-y-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Overall Attendance</span>
+                <p className="text-4xl font-bold tracking-tight text-foreground">{overall}%</p>
+                <p className="text-xs text-muted-foreground">{a.present} of {a.held} classes attended • {guidance(a.present, a.held)}</p>
+                <div className="flex items-center gap-2 pt-1">
+                  <Badge variant={overallStatus === 'safe' ? 'success' : overallStatus === 'warning' ? 'warning' : 'destructive'} className="text-xs">
+                    {overallStatus === 'safe' ? 'Eligible for exams' : overallStatus === 'warning' ? 'Warning: low attendance' : 'Critical shortage'}
+                  </Badge>
+                  <span className="text-xs text-muted-foreground">• Required: 75%</span>
+                </div>
+              </div>
+              <div className="w-24 h-24 rounded-full flex items-center justify-center relative shrink-0">
+                <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 96 96">
+                  <circle cx="48" cy="48" r="44" fill="none" stroke="currentColor" strokeWidth="6" className="text-muted/40" />
+                  <circle cx="48" cy="48" r="44" fill="none" stroke="currentColor" strokeWidth="6" strokeDasharray={`${overall * 2.76} 276`} strokeLinecap="round"
+                    className={overallStatus === 'safe' ? 'text-emerald-500' : overallStatus === 'warning' ? 'text-amber-500' : 'text-rose-500'} />
+                </svg>
+                <span className="text-lg font-bold text-foreground">{overall}%</span>
               </div>
             </div>
-            
-            <div className="w-24 h-24 rounded-full border-4 border-border/60 flex items-center justify-center relative shrink-0">
-              <svg className="absolute inset-0 w-full h-full -rotate-90">
-                <circle cx="48" cy="48" r="44" fill="none" stroke="currentColor" strokeWidth="4" className="text-muted/40" />
-                <circle
-                  cx="48" cy="48" r="44" fill="none" strokeWidth="4"
-                  strokeDasharray={`${overall * 2.76} 276`}
-                  className={overallStatus === 'safe' ? 'text-emerald-500' : overallStatus === 'warning' ? 'text-amber-500' : 'text-rose-500'}
-                  strokeLinecap="round"
-                />
-              </svg>
-              <span className="text-lg font-bold text-foreground">{overall}%</span>
-            </div>
-          </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* Subject-wise Cards */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between px-1">
-          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Courses ({attendance?.length || 0})</span>
-          <span className="text-xs text-muted-foreground">Min. 75% per course</span>
-        </div>
-
-        {isLoading ? (
-          <div className="grid gap-3">{[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-24 w-full rounded-2xl" />)}</div>
-        ) : (
-          <div className="space-y-3">
-            {attendance?.map((subject) => (
-              <Card key={subject.courseId} className="border border-border/70 hover:border-border transition-all shadow-xs">
+      {!!a?.courses.length && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Courses ({a.courses.length})</span>
+            <span className="text-xs text-muted-foreground">Min. 75% per course</span>
+          </div>
+          {a.courses.map((c) => {
+            const st = statusOf(c.percentage);
+            return (
+              <Card key={c.key} className="border border-border/70 shadow-xs">
                 <CardContent className="p-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1.5">
-                        <h3 className="font-semibold text-sm text-foreground truncate">{subject.courseName}</h3>
-                        <Badge variant="outline" className="text-[10px] shrink-0">{subject.courseCode}</Badge>
+                        <h3 className="font-semibold text-sm text-foreground truncate">{c.courseName}</h3>
+                        {c.courseCode && <Badge variant="outline" className="text-[10px] shrink-0">{c.courseCode}</Badge>}
                       </div>
-                      
                       <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground mb-3">
-                        <span className="text-emerald-600 dark:text-emerald-400 font-medium">✓ {subject.present} Present</span>
-                        <span className="text-rose-600 dark:text-rose-400 font-medium">✕ {subject.absent} Absent</span>
-                        <span className="text-amber-600 dark:text-amber-400 font-medium">⏳ {subject.late} Late</span>
-                        <span>• Total: {subject.totalClasses} classes</span>
+                        <span className="text-emerald-600 dark:text-emerald-400 font-medium">✓ {c.present} Present</span>
+                        <span className="text-rose-600 dark:text-rose-400 font-medium">✕ {c.held - c.present} Absent</span>
+                        <span>• {c.held} class{c.held === 1 ? '' : 'es'}</span>
+                        <span>• {guidance(c.present, c.held)}</span>
                       </div>
-                      
                       <div className="w-full bg-muted/80 rounded-full h-2 max-w-md overflow-hidden">
-                        <div
-                          className={`h-full rounded-full transition-all duration-300 ${
-                            subject.status === 'safe' ? 'bg-emerald-500' : subject.status === 'warning' ? 'bg-amber-500' : 'bg-rose-500'
-                          }`}
-                          style={{ width: `${subject.percentage}%` }}
-                        />
+                        <div className={`h-full rounded-full ${st === 'safe' ? 'bg-emerald-500' : st === 'warning' ? 'bg-amber-500' : 'bg-rose-500'}`} style={{ width: `${c.percentage}%` }} />
                       </div>
                     </div>
-                    
-                    <div className="sm:text-right shrink-0 flex sm:flex-col items-center sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-3 sm:pt-0 border-border/40">
-                      <p className={`text-2xl font-bold tracking-tight ${
-                        subject.status === 'safe' ? 'text-emerald-600 dark:text-emerald-400' : subject.status === 'warning' ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'
-                      }`}>
-                        {subject.percentage}%
-                      </p>
-                      <Badge variant={subject.status === 'safe' ? 'success' : subject.status === 'warning' ? 'warning' : 'destructive'} className="text-[10px] mt-1 capitalize">
-                        {subject.status}
-                      </Badge>
-                    </div>
+                    <p className={`text-2xl font-bold tracking-tight shrink-0 ${st === 'safe' ? 'text-emerald-600 dark:text-emerald-400' : st === 'warning' ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'}`}>{c.percentage}%</p>
                   </div>
                 </CardContent>
               </Card>
-            ))}
-          </div>
-        )}
-      </div>
+            );
+          })}
+        </div>
+      )}
+
+      {!!a?.history.length && (
+        <Card className="border border-border/70 shadow-xs">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2"><History className="w-4 h-4 text-primary" /> Date-wise History</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="divide-y divide-border/60">
+              {a.history.map((h, i) => (
+                <div key={i} className="flex items-center justify-between py-2.5 gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium truncate">{h.courseCode ? `${h.courseCode} • ` : ''}{h.courseName}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {new Date(`${h.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} • {formatMinutes(toMinutes(h.startTime))}
+                      {h.postedBy ? ` • by ${h.postedBy}` : ''}
+                    </p>
+                  </div>
+                  <Badge variant={h.present ? 'success' : 'destructive'} className="text-[10px] shrink-0">{h.present ? 'Present' : 'Absent'}</Badge>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
