@@ -52,7 +52,13 @@ export default function HodFacultyPage() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['faculty', departmentId] });
-      toast.success('Faculty member added successfully!');
+      if (data.emailResult?.success && data.emailResult?.mode !== 'development') {
+        toast.success('Faculty member added and credentials emailed!');
+      } else if (data.emailResult?.mode === 'development') {
+        toast.warning('Faculty member added, but email was simulated (SMTP not configured).');
+      } else {
+        toast.warning(`Faculty member added, but email failed: ${data.emailResult?.error || 'Unknown error'}`);
+      }
       if (data.password) toast.info(`Temporary password: ${data.password}`);
       setIsAddOpen(false);
       setNewFaculty({
@@ -114,7 +120,12 @@ export default function HodFacultyPage() {
         
         if (res.success) {
           queryClient.invalidateQueries({ queryKey: ['faculty', departmentId] });
-          toast.success(`Successfully added ${res.successCount} faculty members!`);
+          if (res.emailSentCount === res.successCount) {
+            toast.success(`Successfully added ${res.successCount} faculty members and emailed credentials!`);
+          } else {
+            toast.warning(`Added ${res.successCount} faculty members (${res.emailSentCount} emailed). Check email settings if some failed.`);
+            if (res.emailWarnings?.length) console.warn('Bulk faculty email warnings:', res.emailWarnings);
+          }
           if (res.errors && res.errors.length > 0) {
             toast.warning(`Some entries failed: ${res.errors.length} errors. Check console.`);
             console.error('Bulk upload errors:', res.errors);

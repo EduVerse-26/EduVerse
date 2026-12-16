@@ -65,7 +65,14 @@ export async function createAdminUserAction(input: {
       let userId = authData?.user?.id;
       if (!userId && (authErr?.message.includes('already exists') || authErr?.message.includes('already been registered'))) {
         const list = await supabase.auth.admin.listUsers();
-        userId = list.data.users.find((u: any) => u.email === normalizedEmail)?.id;
+        userId = list.data.users.find((u: any) => u.email?.toLowerCase() === normalizedEmail)?.id;
+        if (userId) {
+          // Ensure existing auth account gets the new temporary password and is confirmed
+          await supabase.auth.admin.updateUserById(userId, {
+            password: temporaryPassword,
+            email_confirm: true,
+          });
+        }
       }
 
       if (!userId) {
@@ -183,6 +190,8 @@ export async function createAdminUserAction(input: {
   };
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Permanently deletes a user from Supabase Auth & Database (or local fallback),
  * clears department HOD assignment if applicable, and sends account removal email to the user.
@@ -194,6 +203,13 @@ export async function deleteAdminUserAction(userId: string) {
 
   // 1. Supabase Mode
   if (isSupabaseConfigured()) {
+    if (!UUID_REGEX.test(userId)) {
+      return {
+        success: false,
+        error: 'This is a stale demo/local record (not in Supabase). Refresh the page and sign in again to load live database users.',
+      };
+    }
+
     try {
       const supabase = createAdminClient();
 
@@ -202,17 +218,30 @@ export async function deleteAdminUserAction(userId: string) {
         .from('profiles')
         .select('*')
         .eq('id', userId)
-        .single();
+        .maybeSingle();
 
       const userName = profile?.full_name || 'User';
       const userEmail = profile?.email || '';
       const userRole = profile?.role || 'user';
 
-      // Clear any department HOD assignments for this user
-      await supabase
+      // Clear any department HOD, course allocation, or course faculty references for this user
+      const { error: deptErr } = await supabase
         .from('departments')
         .update({ hod_id: null })
         .eq('hod_id', userId);
+      if (deptErr) {
+        return { success: false, error: `Could not unassign user from department: ${deptErr.message}` };
+      }
+
+      await supabase
+        .from('course_allocations')
+        .delete()
+        .eq('faculty_id', userId);
+
+      await supabase
+        .from('courses')
+        .update({ faculty_id: null })
+        .eq('faculty_id', userId);
 
       // Delete from profiles table
       const { error: profileErr } = await supabase
@@ -221,13 +250,13 @@ export async function deleteAdminUserAction(userId: string) {
         .eq('id', userId);
 
       if (profileErr) {
-        console.warn('Profile delete notice:', profileErr.message);
+        return { success: false, error: `Could not delete profile: ${profileErr.message}` };
       }
 
       // Delete from Supabase Auth (auth.users)
       const { error: authErr } = await supabase.auth.admin.deleteUser(userId);
-      if (authErr && !authErr.message.includes('not found') && !authErr.message.includes('does not exist')) {
-        console.warn('Auth user delete notice:', authErr.message);
+      if (authErr && !/not found|does not exist/i.test(authErr.message)) {
+        return { success: false, error: `Profile removed, but auth deletion failed: ${authErr.message}` };
       }
 
       // Send deletion notice email to original email address if email exists

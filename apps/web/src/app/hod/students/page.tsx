@@ -43,7 +43,16 @@ export default function HodStudentsPage() {
     mutationFn: () => addStudentAction({ ...newStudent, departmentId, academicYear: selectedYear || 1 }),
     onSuccess: (res) => {
       if (res.success) {
-        toast.success('Student added successfully and credentials emailed!');
+        if (res.emailResult?.success && res.emailResult?.mode !== 'development') {
+          toast.success('Student added successfully and credentials emailed!');
+        } else if (res.emailResult?.mode === 'development') {
+          toast.warning('Student added, but email was simulated (SMTP not configured).');
+        } else {
+          toast.warning(`Student added, but email failed: ${res.emailResult?.error || 'Unknown error'}`);
+        }
+        if (res.password && (!res.emailResult?.success || res.emailResult?.mode === 'development')) {
+          toast.info(`Temporary password: ${res.password}`);
+        }
         setIsAddOpen(false);
         setNewStudent({ name: '', email: '', phone: '', rollNumber: '', section: 'A' });
         queryClient.invalidateQueries({ queryKey: ['students', departmentId] });
@@ -133,7 +142,16 @@ export default function HodStudentsPage() {
         
         if (res.success) {
           queryClient.invalidateQueries({ queryKey: ['students', departmentId] });
-          toast.success(`Successfully added ${res.successCount} students! Emails sent.`);
+          if (res.emailSentCount === res.successCount) {
+            toast.success(`Successfully added ${res.successCount} students! Emails sent.`);
+          } else {
+            toast.warning(`Added ${res.successCount} students (${res.emailSentCount} emailed). Check email settings if some failed.`);
+            if (res.emailWarnings?.length) console.warn('Bulk student email warnings:', res.emailWarnings);
+          }
+          if (res.errors?.length) {
+            toast.warning(`Some entries failed: ${res.errors.length} errors. Check console.`);
+            console.error('Bulk upload errors:', res.errors);
+          }
           setIsBulkOpen(false);
         } else {
           toast.error('Bulk upload failed.');

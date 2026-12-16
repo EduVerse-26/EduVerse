@@ -1,8 +1,8 @@
 'use server';
 
 import { createAdminClient, isSupabaseConfigured, registerLocalAccount } from '@eduverse/api';
-import { sendRawMail, sendStudentCredentialsEmail } from '../../../lib/email-service';
-import { mockStudents } from '@eduverse/api/src/mock-data';
+import { sendStudentCredentialsEmail } from '../../../lib/email-service';
+import { mockStudents, mockDepartments } from '@eduverse/api/src/mock-data';
 
 function generatePassword() {
   return 'Stu@' + Math.random().toString(36).substring(2, 7).toUpperCase() + '!';
@@ -19,12 +19,16 @@ export async function addStudentAction(input: {
 }) {
   const password = generatePassword();
   const normalizedEmail = input.email.trim().toLowerCase();
+  const loginUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/student/login`;
+  let departmentName = mockDepartments.find(d => d.id === input.departmentId)?.name || '';
   
   if (isSupabaseConfigured()) {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.departmentId);
     if (!isUuid) return { success: false, error: 'Cannot insert: Invalid department ID.' };
     
     const supabase = createAdminClient();
+    const { data: deptRow } = await supabase.from('departments').select('name').eq('id', input.departmentId).maybeSingle();
+    if (deptRow?.name) departmentName = deptRow.name;
     
     const { data: authData, error: authErr } = await supabase.auth.admin.createUser({
       email: normalizedEmail,
@@ -36,10 +40,15 @@ export async function addStudentAction(input: {
     
     if (authErr) {
       if (authErr.message.includes('already been registered') || authErr.message.includes('already exists')) {
-        const { data: existing } = await supabase.from('profiles').select('id').eq('email', normalizedEmail).single();
-        if (existing) {
+        const { data: existing } = await supabase.from('profiles').select('id').eq('email', normalizedEmail).maybeSingle();
+        if (existing?.id) {
           userId = existing.id;
-          await supabase.auth.admin.updateUserById(userId, { password });
+        } else {
+          const list = await supabase.auth.admin.listUsers();
+          userId = list.data.users.find((u: any) => u.email?.toLowerCase() === normalizedEmail)?.id;
+        }
+        if (userId) {
+          await supabase.auth.admin.updateUserById(userId, { password, email_confirm: true });
         } else {
           return { success: false, error: authErr.message };
         }
@@ -65,17 +74,6 @@ export async function addStudentAction(input: {
     });
     
     if (profileErr) return { success: false, error: profileErr.message };
-
-    const loginUrl = process.env.NEXT_PUBLIC_APP_URL ? `${process.env.NEXT_PUBLIC_APP_URL}/login` : 'http://localhost:3000/login';
-    
-    await sendStudentCredentialsEmail({
-      name: input.name,
-      email: normalizedEmail,
-      temporaryPassword: password,
-      loginUrl
-    }).catch(e => console.error("Failed to send student email:", e));
-    
-    return { success: true };
   } else {
     // Local fallback
     const id = `usr-stu-${Date.now()}`;
@@ -89,18 +87,30 @@ export async function addStudentAction(input: {
       mustChangePassword: true,
       departmentId: input.departmentId
     });
-    return { success: true };
   }
+
+  const emailResult = await sendStudentCredentialsEmail({
+    name: input.name,
+    email: normalizedEmail,
+    temporaryPassword: password,
+    departmentName: departmentName || undefined,
+    loginUrl
+  });
+
+  return { success: true, password, emailResult };
 }
 
 export async function addBulkStudentAction(studentList: any[], departmentId: string) {
   let successCount = 0;
-  let errors = [];
+  let emailSentCount = 0;
+  let errors: string[] = [];
+  let emailWarnings: string[] = [];
   
   for (const student of studentList) {
+    const email = student.Email || student.email;
     const res = await addStudentAction({
       name: student.Name || student.name || 'Unknown',
-      email: student.Email || student.email,
+      email,
       phone: student.Phone?.toString() || student.phone?.toString() || '',
       departmentId,
       rollNumber: student['Roll Number'] || student.rollNumber || `TEMP-${Math.floor(Math.random()*1000)}`,
@@ -110,12 +120,17 @@ export async function addBulkStudentAction(studentList: any[], departmentId: str
     
     if (res.success) {
       successCount++;
+      if (res.emailResult?.success && res.emailResult?.mode !== 'development') {
+        emailSentCount++;
+      } else {
+        emailWarnings.push(`${email}: ${res.emailResult?.error || res.emailResult?.statusMessage || 'Email not sent'}`);
+      }
     } else {
-      errors.push(`${student.Email}: ${res.error}`);
+      errors.push(`${email}: ${res.error}`);
     }
   }
   
-  return { success: true, successCount, errors };
+  return { success: true, successCount, emailSentCount, errors, emailWarnings };
 }
 
 export async function getStudentsAction(departmentId: string) {
@@ -152,13 +167,18 @@ export async function getStudentsAction(departmentId: string) {
 }
 
 export async function deleteStudentAction(userId: string) {
+  if (!userId) return { success: false, error: 'User ID is required' };
+
   if (isSupabaseConfigured()) {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId);
+    if (!isUuid) return { success: false, error: 'Invalid user ID (stale demo record). Refresh the page and try again.' };
+
     const supabase = createAdminClient();
     const { error: profileErr } = await supabase.from('profiles').delete().eq('id', userId);
     if (profileErr) return { success: false, error: profileErr.message };
     
     const { error: authErr } = await supabase.auth.admin.deleteUser(userId);
-    if (authErr) console.error("Auth delete warning:", authErr.message);
+    if (authErr && !/not found|does not exist/i.test(authErr.message)) return { success: false, error: authErr.message };
     
     return { success: true };
   }

@@ -21,12 +21,15 @@ export async function addFacultyAction(input: {
 }) {
   const password = generatePassword();
   const normalizedEmail = input.email.trim().toLowerCase();
+  let departmentName = mockDepartments.find(d => d.id === input.departmentId)?.name || '';
   
   if (isSupabaseConfigured()) {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.departmentId);
     if (!isUuid) return { success: false, error: 'Cannot insert: Invalid department ID (You are likely logged in as a mock user with a non-UUID department while connected to a real database).' };
     
     const supabase = createAdminClient();
+    const { data: deptRow } = await supabase.from('departments').select('name').eq('id', input.departmentId).maybeSingle();
+    if (deptRow?.name) departmentName = deptRow.name;
     
     // Create Auth User
     const { data: authData, error: authErr } = await supabase.auth.admin.createUser({
@@ -38,7 +41,7 @@ export async function addFacultyAction(input: {
     let userId = authData?.user?.id;
     if (authErr && (authErr.message.includes('already exists') || authErr.message.includes('already been registered'))) {
         const list = await supabase.auth.admin.listUsers();
-        userId = list.data.users.find((u: any) => u.email === normalizedEmail)?.id;
+        userId = list.data.users.find((u: any) => u.email?.toLowerCase() === normalizedEmail)?.id;
         
         // If user already existed, their password in Supabase Auth wasn't updated!
         // We must update it to the new temporary password we are about to email them.
@@ -104,19 +107,22 @@ export async function addFacultyAction(input: {
   const loginUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/faculty/login`;
   
   // Use the nicely formatted faculty HTML email matching the HOD template
-  await sendFacultyCredentialsEmail({
+  const emailResult = await sendFacultyCredentialsEmail({
     name: input.name,
     email: normalizedEmail,
     temporaryPassword: password,
+    departmentName: departmentName || undefined,
     loginUrl: loginUrl
   });
   
-  return { success: true, password };
+  return { success: true, password, emailResult };
 }
 
 export async function addBulkFacultyAction(facultyList: any[], departmentId: string) {
   let successCount = 0;
-  let errors = [];
+  let emailSentCount = 0;
+  let errors: string[] = [];
+  let emailWarnings: string[] = [];
   
   for (const faculty of facultyList) {
     const res = await addFacultyAction({
@@ -131,12 +137,17 @@ export async function addBulkFacultyAction(facultyList: any[], departmentId: str
     
     if (res.success) {
       successCount++;
+      if (res.emailResult?.success && res.emailResult?.mode !== 'development') {
+        emailSentCount++;
+      } else {
+        emailWarnings.push(`${faculty.Email || faculty.email}: ${res.emailResult?.error || res.emailResult?.statusMessage || 'Email not sent'}`);
+      }
     } else {
-      errors.push(`${faculty.Email}: ${res.error}`);
+      errors.push(`${faculty.Email || faculty.email}: ${res.error}`);
     }
   }
   
-  return { success: true, successCount, errors };
+  return { success: true, successCount, emailSentCount, errors, emailWarnings };
 }
 
 export async function getFacultyAction(departmentId: string) {
@@ -177,12 +188,17 @@ export async function deleteFacultyAction(userId: string) {
   if (!userId) return { success: false, error: 'User ID is required' };
   
   if (isSupabaseConfigured()) {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId);
+    if (!isUuid) return { success: false, error: 'Invalid user ID (stale demo record). Refresh the page and try again.' };
+
     const supabase = createAdminClient();
+    await supabase.from('course_allocations').delete().eq('faculty_id', userId);
+    await supabase.from('courses').update({ faculty_id: null }).eq('faculty_id', userId);
     const { error: profileErr } = await supabase.from('profiles').delete().eq('id', userId);
     if (profileErr) return { success: false, error: profileErr.message };
     
     const { error: authErr } = await supabase.auth.admin.deleteUser(userId);
-    if (authErr) return { success: false, error: authErr.message };
+    if (authErr && !/not found|does not exist/i.test(authErr.message)) return { success: false, error: authErr.message };
     
     return { success: true };
   }

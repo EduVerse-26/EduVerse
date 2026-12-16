@@ -27,21 +27,26 @@ export interface SendEmailResult {
  * Returns current email transport configuration status.
  */
 export function getEmailTransportInfo() {
-  if (process.env.SMTP_USER && process.env.SMTP_PASS) {
-    const isGmail = process.env.SMTP_SERVICE === 'gmail' || process.env.SMTP_HOST?.includes('gmail');
+  const smtpUser = process.env.SMTP_USER?.trim();
+  const smtpPass = process.env.SMTP_PASS?.trim();
+  const smtpHost = process.env.SMTP_HOST?.trim();
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+
+  if (smtpUser && smtpPass) {
+    const isGmail = process.env.SMTP_SERVICE?.trim() === 'gmail' || smtpHost?.includes('gmail');
     return {
       configured: true,
-      provider: isGmail ? 'Gmail SMTP' : `Custom SMTP (${process.env.SMTP_HOST || 'smtp'})`,
-      sender: process.env.EMAIL_FROM || process.env.SMTP_USER,
+      provider: isGmail ? 'Gmail SMTP' : `Custom SMTP (${smtpHost || 'smtp'})`,
+      sender: process.env.EMAIL_FROM?.trim() || smtpUser,
       mode: 'smtp' as const,
     };
   }
 
-  if (process.env.RESEND_API_KEY) {
+  if (resendKey) {
     return {
       configured: true,
       provider: 'Resend API',
-      sender: process.env.EMAIL_FROM || 'onboarding@resend.dev',
+      sender: process.env.EMAIL_FROM?.trim() || 'onboarding@resend.dev',
       mode: 'resend' as const,
     };
   }
@@ -102,27 +107,30 @@ export async function sendRawMail(options: {
   }
 
   // 2. Try SMTP if credentials are provided
-  if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+  const smtpUser = process.env.SMTP_USER?.trim();
+  const smtpPass = process.env.SMTP_PASS?.trim();
+  const smtpHost = process.env.SMTP_HOST?.trim();
+  if (smtpUser && smtpPass) {
     try {
-      const isGmail = process.env.SMTP_SERVICE === 'gmail' || process.env.SMTP_HOST?.includes('gmail');
+      const isGmail = process.env.SMTP_SERVICE?.trim() === 'gmail' || smtpHost?.includes('gmail');
       
       let transporter: any;
       if (isGmail) {
         transporter = nodemailer.createTransport({
           service: 'gmail',
           auth: {
-            user: process.env.SMTP_USER,
-            pass: process.env.SMTP_PASS,
+            user: smtpUser,
+            pass: smtpPass,
           },
         });
       } else {
         transporter = nodemailer.createTransport({
-          host: process.env.SMTP_HOST || 'smtp.gmail.com',
+          host: smtpHost || 'smtp.gmail.com',
           port: parseInt(process.env.SMTP_PORT || '587', 10),
           secure: process.env.SMTP_SECURE === 'true' || process.env.SMTP_PORT === '465',
           auth: {
-            user: process.env.SMTP_USER,
-            pass: process.env.SMTP_PASS,
+            user: smtpUser,
+            pass: smtpPass,
           },
           tls: {
             rejectUnauthorized: false,
@@ -130,7 +138,7 @@ export async function sendRawMail(options: {
         });
       }
 
-      const fromAddress = process.env.EMAIL_FROM || `"EduVerse Platform" <${process.env.SMTP_USER}>`;
+      const fromAddress = process.env.EMAIL_FROM?.trim() || `"EduVerse Platform" <${smtpUser}>`;
       const info = await transporter.sendMail({
         from: fromAddress,
         to: normalizedTo,
@@ -490,7 +498,7 @@ export interface SendStudentCredentialsEmailParams {
 
 export async function sendStudentCredentialsEmail(
   params: SendStudentCredentialsEmailParams
-): Promise<any> {
+): Promise<SendEmailResult> {
   const { name, email, temporaryPassword, departmentName, loginUrl } = params;
 
   const subject = `Welcome to EduVerse - Your Student Portal Credentials`;

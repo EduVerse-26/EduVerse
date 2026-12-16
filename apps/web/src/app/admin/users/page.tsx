@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { listUsersAction, updateUserAction, listDepartmentsAction } from '@/lib/admin-data-actions';
+import { useAuth } from '@/lib/auth-context';
 import { useServerAuth } from '@/lib/use-server-auth';
 const unwrap = <T,>(r: { success: true; data: T } | { success: false; error: string }) => { if (!r.success) throw new Error(r.error); return r.data; };
 import { createAdminUserAction, deleteAdminUserAction, getEmailStatusAction, sendTestEmailAction } from './actions';
@@ -51,8 +52,9 @@ export default function UsersPage() {
     queryFn: () => getEmailStatusAction(),
   });
 
+  const { logout } = useAuth();
   const { auth, ready } = useServerAuth();
-  const { data: users, isLoading } = useQuery({
+  const { data: users, isLoading, isError: isUsersError, error: usersError } = useQuery({
     queryKey: ['adminAllUsers'],
     queryFn: async () => unwrap(await listUsersAction(auth)),
     enabled: ready,
@@ -90,8 +92,14 @@ export default function UsersPage() {
       queryClient.invalidateQueries({ queryKey: ['adminAllUsers'] });
       queryClient.invalidateQueries({ queryKey: ['adminDepartments'] });
       setIsAddUserOpen(false);
-      setCreatedHodResult(res.hod);
-      toast.success(`HOD account created! Credentials sent via email to ${res.hod.email}`);
+      setCreatedHodResult({ ...res.hod, emailResult: res.emailResult });
+      if (res.emailResult?.success && res.emailResult?.mode !== 'development') {
+        toast.success(`HOD account created! Credentials sent via email to ${res.hod.email}`);
+      } else if (res.emailResult?.mode === 'development') {
+        toast.warning(`HOD account created, but email was simulated (SMTP not configured). Share the temporary password below.`);
+      } else {
+        toast.warning(`HOD account created, but email failed: ${res.emailResult?.error || 'Unknown error'}`);
+      }
     },
     onError: (err: any) => {
       toast.error(err.message || 'Failed to create HOD account');
@@ -131,6 +139,10 @@ export default function UsersPage() {
     },
     onError: (err: any) => {
       toast.error(err.message || 'Failed to delete user');
+      if (/stale demo|refresh/i.test(err?.message || '')) {
+        setUserToDelete(null);
+        queryClient.invalidateQueries({ queryKey: ['adminAllUsers'] });
+      }
     }
   });
 
@@ -324,6 +336,19 @@ export default function UsersPage() {
                     </TableCell>
                   </TableRow>
                 ))
+              ) : isUsersError ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-8 px-5 text-center text-sm">
+                    <div className="space-y-3 max-w-md mx-auto">
+                      <p className="text-destructive font-medium">
+                        {(usersError as Error)?.message || 'Failed to load user accounts.'}
+                      </p>
+                      <Button variant="outline" size="sm" className="rounded-xl" onClick={() => logout()}>
+                        Sign in again
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
               ) : filteredUsers.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
@@ -517,12 +542,24 @@ export default function UsersPage() {
       <Dialog open={!!createdHodResult} onOpenChange={(open) => !open && setCreatedHodResult(null)}>
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
-            <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-2">
-              <Mail className="w-6 h-6" />
+            <div className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-2 ${
+              createdHodResult?.emailResult?.success && createdHodResult?.emailResult?.mode !== 'development'
+                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+            }`}>
+              {createdHodResult?.emailResult?.success && createdHodResult?.emailResult?.mode !== 'development'
+                ? <Mail className="w-6 h-6" />
+                : <AlertTriangle className="w-6 h-6" />}
             </div>
-            <DialogTitle className="text-center text-lg font-bold">HOD Credentials Dispatched!</DialogTitle>
+            <DialogTitle className="text-center text-lg font-bold">
+              {createdHodResult?.emailResult?.success && createdHodResult?.emailResult?.mode !== 'development'
+                ? 'HOD Credentials Dispatched!'
+                : 'HOD Account Created (Email Not Sent)'}
+            </DialogTitle>
             <DialogDescription className="text-center text-xs text-muted-foreground">
-              The HOD account has been activated and official login credentials have been sent via email.
+              {createdHodResult?.emailResult?.success && createdHodResult?.emailResult?.mode !== 'development'
+                ? 'The HOD account has been activated and official login credentials have been sent via email.'
+                : createdHodResult?.emailResult?.statusMessage || 'Email delivery did not complete. Please copy and share the temporary password manually.'}
             </DialogDescription>
           </DialogHeader>
 

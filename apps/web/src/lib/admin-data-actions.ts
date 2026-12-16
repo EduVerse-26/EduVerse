@@ -73,6 +73,7 @@ export async function listUsersAction(auth: Auth): Promise<Result<User[]>> {
     data: (data || []).map((p: any) => ({
       id: p.id, name: p.full_name || '', email: p.email || '', role: p.role, departmentId: p.department_id || undefined,
       phone: p.phone || undefined, isActive: (p.status || 'active') === 'active', createdAt: p.created_at,
+      mustChangePassword: Boolean(p.must_change_password),
     } as User)),
   };
 }
