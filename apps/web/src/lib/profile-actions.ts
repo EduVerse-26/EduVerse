@@ -3,6 +3,7 @@
 import { createAdminClient, isSupabaseConfigured } from '@eduverse/api';
 import { mockUsers, mockStudents, mockFaculty, mockDepartments } from '@eduverse/api/src/mock-data';
 import { getViewer } from './server-viewer';
+import { checkPhone } from '@eduverse/utils';
 import type { Auth } from './assessments-actions';
 
 export interface MyProfile {
@@ -76,8 +77,9 @@ export async function getMyProfileAction(auth: Auth): Promise<Result<MyProfile>>
 export async function updateMyPhoneAction(auth: Auth, phone: string): Promise<Result<null>> {
   const v = await getViewer(auth.token, auth.local);
   if (!v) return { success: false, error: NOT_SIGNED_IN };
-  const clean = phone.trim();
-  if (clean && !/^[+\d][\d\s-]{6,19}$/.test(clean)) return { success: false, error: 'Enter a valid phone number' };
+  const phoneCheck = checkPhone(phone);
+  if (!phoneCheck.ok) return { success: false, error: phoneCheck.error };
+  const clean = phoneCheck.phone;
 
   if (isSupabaseConfigured()) {
     const { error } = await createAdminClient().from('profiles').update({ phone: clean || null }).eq('id', v.id);

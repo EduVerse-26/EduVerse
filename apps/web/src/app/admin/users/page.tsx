@@ -6,6 +6,7 @@ import { listUsersAction, updateUserAction, listDepartmentsAction } from '@/lib/
 import { useAuth } from '@/lib/auth-context';
 import { useServerAuth } from '@/lib/use-server-auth';
 const unwrap = <T,>(r: { success: true; data: T } | { success: false; error: string }) => { if (!r.success) throw new Error(r.error); return r.data; };
+import { phoneInputValue, PHONE_DIGITS } from '@eduverse/utils';
 import { createAdminUserAction, deleteAdminUserAction, getEmailStatusAction, sendTestEmailAction } from './actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -426,7 +427,7 @@ export default function UsersPage() {
               <DialogTitle className="text-lg font-bold">Create New HOD Account</DialogTitle>
             </div>
             <DialogDescription className="text-xs text-muted-foreground">
-              Register a Head of Department. Login details and portal access will be automatically emailed to them.
+              Register a Head of Department. A faculty account with the same details is created too, so they can switch to the Faculty dashboard to take classes and post attendance. Login details will be emailed to them.
             </DialogDescription>
           </DialogHeader>
 
@@ -478,11 +479,15 @@ export default function UsersPage() {
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Phone Number (Optional)</Label>
               <Input
-                placeholder="e.g. +91 98765 43210"
+                type="tel"
+                inputMode="numeric"
+                maxLength={PHONE_DIGITS}
+                placeholder="e.g. 9876543210"
                 value={newHod.phone}
-                onChange={(e) => setNewHod({...newHod, phone: e.target.value})}
+                onChange={(e) => setNewHod({...newHod, phone: phoneInputValue(e.target.value)})}
                 className="h-9 rounded-xl text-sm"
               />
+              <p className="text-[11px] text-muted-foreground">10 digits, numbers only.</p>
             </div>
 
             <div className="space-y-1.5">
@@ -520,7 +525,7 @@ export default function UsersPage() {
             <Button
               className="gap-1.5 rounded-xl font-semibold"
               onClick={() => createHodMutation.mutate(newHod)}
-              disabled={!newHod.name.trim() || !newHod.email.trim() || !newHod.password.trim() || createHodMutation.isPending}
+              disabled={!newHod.name.trim() || !newHod.email.trim() || !newHod.password.trim() || (newHod.phone.length > 0 && newHod.phone.length !== PHONE_DIGITS) || createHodMutation.isPending}
             >
               {createHodMutation.isPending ? (
                 <>
@@ -848,7 +853,7 @@ export default function UsersPage() {
               <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed text-blue-900/90 dark:text-blue-300/90">
                 <li>Go to your Google Account &gt; <strong>Security</strong> &gt; <strong>2-Step Verification</strong> &gt; <strong>App Passwords</strong>.</li>
                 <li>Create an App Password named "EduVerse".</li>
-                <li>In <code className="bg-background/80 px-1 py-0.5 rounded font-mono text-[10px]">apps/web/.env.local</code>, add:</li>
+                <li>In <code className="bg-background/80 px-1 py-0.5 rounded font-mono text-[10px]">.env.local (project root)</code>, add:</li>
               </ol>
               <pre className="p-2.5 rounded-lg bg-background/90 text-foreground font-mono text-[10px] overflow-x-auto border border-border/60">
 {`SMTP_HOST=smtp.gmail.com

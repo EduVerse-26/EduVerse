@@ -14,7 +14,7 @@ import { YEAR_LABELS } from '@/lib/resource-audience';
 export default function StudentResourcesPage() {
   const [selectedCourse, setSelectedCourse] = useState<string>('all');
   // The server returns only resources shared with this student's own year & section
-  const { data, isLoading } = useQuery({ queryKey: ['studentResources'], queryFn: () => listResources() });
+  const { data, isLoading } = useQuery({ queryKey: ['studentResources'], queryFn: () => listResources(), refetchOnMount: 'always' });
   const resources = data?.data;
   const viewer = data?.viewer;
 

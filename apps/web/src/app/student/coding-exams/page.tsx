@@ -1,8 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { listCodingExamsAction, getMyGrantsAction } from '@/lib/assessments-actions';
-import { getMyExamStatusAction } from '@/lib/exam-session-actions';
+import { getStudentCodingExamsPageAction } from '@/lib/student-pages-actions';
 import { useServerAuth } from '@/lib/use-server-auth';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -14,13 +13,17 @@ import Link from 'next/link';
 
 export default function CodingExamsListPage() {
   const { auth, ready } = useServerAuth();
-  const { data: grants = {} } = useQuery({ queryKey: ['myGrants', 'coding'], queryFn: () => getMyGrantsAction(auth, 'coding'), enabled: ready });
-  const { data: myStatus = {} } = useQuery({ queryKey: ['myExamStatus', 'coding'], queryFn: () => getMyExamStatusAction(auth, 'coding'), enabled: ready });
-  const { data: exams, isLoading } = useQuery({
-    queryKey: ['codingExams'],
-    queryFn: async () => { const r = await listCodingExamsAction(auth); return r.success ? r.data : []; },
+  // One request for exams, my grants and my exam status. Cached data shows at once
+  // and is refreshed in the background on every visit.
+  const { data: page, isLoading } = useQuery({
+    queryKey: ['codingExams', 'studentPage'],
+    queryFn: () => getStudentCodingExamsPageAction(auth),
     enabled: ready,
+    refetchOnMount: 'always',
   });
+  const exams = page?.exams;
+  const grants = page?.grants || {};
+  const myStatus = page?.status || {};
 
   return (
     <div className="space-y-6">

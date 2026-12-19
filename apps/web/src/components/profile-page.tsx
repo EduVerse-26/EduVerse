@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Mail, Phone, Building2, BadgeCheck, GraduationCap, Hash, Users, Calendar, KeyRound, Briefcase, Sparkles, AlertCircle, Pencil, Check, X } from 'lucide-react';
-import { getInitials } from '@eduverse/utils';
+import { getInitials, phoneInputValue, PHONE_DIGITS } from '@eduverse/utils';
 import { toast } from 'sonner';
 import { useServerAuth } from '@/lib/use-server-auth';
 import { getMyProfileAction, updateMyPhoneAction } from '@/lib/profile-actions';
@@ -94,7 +94,7 @@ export function ProfilePage() {
             <Row icon={Phone} label="Phone">
               {editingPhone ? (
                 <div className="flex items-center gap-1.5 mt-1">
-                  <Input value={phone} onChange={(e) => setPhone(e.target.value)} className="h-8 text-sm" placeholder="e.g. +91 98765 43210" autoFocus />
+                  <Input type="tel" inputMode="numeric" maxLength={PHONE_DIGITS} value={phone} onChange={(e) => setPhone(phoneInputValue(e.target.value))} className="h-8 text-sm" placeholder="9876543210" autoFocus />
                   <Button size="icon" className="h-8 w-8 shrink-0" onClick={() => savePhone.mutate()} disabled={savePhone.isPending}><Check className="w-4 h-4" /></Button>
                   <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={() => { setEditingPhone(false); setPhone(p.phone); }}><X className="w-4 h-4" /></Button>
                 </div>

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getFileFromR2 } from '@/lib/r2';
+import { getFileFromR2, getR2FileUrl } from '@/lib/r2';
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -11,6 +11,10 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    // Fast path: download straight from Cloudflare instead of streaming the file through here
+    const direct = await getR2FileUrl(key, { download: true, filename }).catch(() => null);
+    if (direct) return NextResponse.redirect(direct, 302);
+
     const file = await getFileFromR2(key);
 
     if (!file) {

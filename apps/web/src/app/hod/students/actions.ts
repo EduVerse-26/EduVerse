@@ -2,6 +2,7 @@
 
 import { createAdminClient, isSupabaseConfigured, registerLocalAccount } from '@eduverse/api';
 import { sendStudentCredentialsEmail } from '../../../lib/email-service';
+import { checkPhone } from '@eduverse/utils';
 import { mockStudents, mockDepartments } from '@eduverse/api/src/mock-data';
 
 function generatePassword() {
@@ -17,6 +18,10 @@ export async function addStudentAction(input: {
   academicYear: number;
   section: string;
 }) {
+  const phoneCheck = checkPhone(input.phone);
+  if (!phoneCheck.ok) return { success: false, error: phoneCheck.error };
+  input = { ...input, phone: phoneCheck.phone };
+
   const password = generatePassword();
   const normalizedEmail = input.email.trim().toLowerCase();
   const loginUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/student/login`;
@@ -174,6 +179,7 @@ export async function deleteStudentAction(userId: string) {
     if (!isUuid) return { success: false, error: 'Invalid user ID (stale demo record). Refresh the page and try again.' };
 
     const supabase = createAdminClient();
+    await supabase.from('counselling_assignments').delete().eq('student_id', userId);
     const { error: profileErr } = await supabase.from('profiles').delete().eq('id', userId);
     if (profileErr) return { success: false, error: profileErr.message };
     
@@ -193,6 +199,10 @@ export async function editStudentAction(input: {
   academicYear: number;
   section: string;
 }) {
+  const phoneCheck = checkPhone(input.phone);
+  if (!phoneCheck.ok) return { success: false, error: phoneCheck.error };
+  input = { ...input, phone: phoneCheck.phone };
+
   if (isSupabaseConfigured()) {
     const supabase = createAdminClient();
     const { error } = await supabase.from('profiles').update({

@@ -88,7 +88,7 @@ export function AiGeneratePanel(props: Props) {
           {configured === false && (
             <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-2.5 py-2 text-[11px] text-amber-700 dark:text-amber-400">
               <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              <span>AI is not configured. Add <code className="font-mono">GROQ_API_KEY</code> to <code className="font-mono">apps/web/.env.local</code> and restart the server.</span>
+              <span>AI is not configured. Add <code className="font-mono">GROQ_API_KEY</code> to <code className="font-mono">.env.local (project root)</code> and restart the server.</span>
             </div>
           )}
 

@@ -2,6 +2,7 @@
 
 import { createAdminClient, isSupabaseConfigured, registerLocalAccount } from '@eduverse/api';
 import { sendRawMail, sendFacultyCredentialsEmail } from '../../../lib/email-service';
+import { checkPhone } from '@eduverse/utils';
 
 // Mock array fallback
 import { mockFaculty, mockUsers, mockDepartments } from '@eduverse/api/src/mock-data';
@@ -19,6 +20,10 @@ export async function addFacultyAction(input: {
   specialization: string;
   joiningDate: string;
 }) {
+  const phoneCheck = checkPhone(input.phone);
+  if (!phoneCheck.ok) return { success: false, error: phoneCheck.error };
+  input = { ...input, phone: phoneCheck.phone };
+
   const password = generatePassword();
   const normalizedEmail = input.email.trim().toLowerCase();
   let departmentName = mockDepartments.find(d => d.id === input.departmentId)?.name || '';
@@ -159,7 +164,7 @@ export async function getFacultyAction(departmentId: string) {
     const { data: profiles, error } = await supabase
       .from('profiles')
       .select('*')
-      .eq('role', 'faculty')
+      .in('role', ['faculty', 'hod']) // an HOD is also a faculty member of their department
       .eq('department_id', departmentId);
       
     if (!error && profiles) {
@@ -171,7 +176,8 @@ export async function getFacultyAction(departmentId: string) {
         phone: p.phone || '',
         departmentId: p.department_id,
         departmentName: '', // Fetch from dept if needed
-        designation: p.designation || 'Faculty',
+        designation: p.designation || (p.role === 'hod' ? 'Head of Department' : 'Faculty'),
+        isHod: p.role === 'hod',
         specialization: p.specialization || 'General',
         joiningDate: p.created_at,
         isActive: p.status === 'active',
@@ -192,8 +198,11 @@ export async function deleteFacultyAction(userId: string) {
     if (!isUuid) return { success: false, error: 'Invalid user ID (stale demo record). Refresh the page and try again.' };
 
     const supabase = createAdminClient();
+    const { data: target } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
+    if (target?.role === 'hod') return { success: false, error: "An HOD's faculty account can only be removed by the administrator, by deleting the HOD." };
     await supabase.from('course_allocations').delete().eq('faculty_id', userId);
     await supabase.from('courses').update({ faculty_id: null }).eq('faculty_id', userId);
+    await supabase.from('counselling_assignments').delete().eq('counsellor_id', userId); // free their counselling students
     const { error: profileErr } = await supabase.from('profiles').delete().eq('id', userId);
     if (profileErr) return { success: false, error: profileErr.message };
     
@@ -204,6 +213,9 @@ export async function deleteFacultyAction(userId: string) {
   }
   
   // Local mock fallback
+  if (mockUsers.some(u => u.id === userId && u.role === 'hod')) {
+    return { success: false, error: "An HOD's faculty account can only be removed by the administrator, by deleting the HOD." };
+  }
   const idx = mockFaculty.findIndex(f => f.userId === userId);
   if (idx !== -1) mockFaculty.splice(idx, 1);
   return { success: true };
@@ -217,6 +229,10 @@ export async function editFacultyAction(input: {
   designation: string;
   specialization: string;
 }) {
+  const phoneCheck = checkPhone(input.phone);
+  if (!phoneCheck.ok) return { success: false, error: phoneCheck.error };
+  input = { ...input, phone: phoneCheck.phone };
+
   if (isSupabaseConfigured()) {
     const supabase = createAdminClient();
     const { error } = await supabase.from('profiles').update({

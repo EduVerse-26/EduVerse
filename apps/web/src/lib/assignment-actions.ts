@@ -111,7 +111,7 @@ export interface StudentAssignment extends Assignment {
   mySubmission?: Submission;
 }
 
-/** Staff: own (HOD: department) assignments. Student: published ones for their year & section, with their submission. */
+/** Staff: only the assignments they created. Student: published ones for their year & section, with their submission. */
 export async function listAssignmentsAction(auth: Auth): Promise<Result<StudentAssignment[]>> {
   const v = await getViewer(auth.token, auth.local);
   if (!v) return { success: false, error: NOT_SIGNED_IN };
@@ -120,9 +120,8 @@ export async function listAssignmentsAction(auth: Auth): Promise<Result<StudentA
 
   if (v.role !== 'student') {
     const ids = idsFor(v.id);
-    const scoped = v.role === 'admin' ? all
-      : v.role === 'hod' ? all.filter(a => !a.departmentId || a.departmentId === v.departmentId)
-      : all.filter(a => ids.has(a.facultyId));
+    // Only the creator sees their assignments (an HOD in the Faculty view too); admins see everything
+    const scoped = v.role === 'admin' ? all : all.filter(a => ids.has(a.facultyId));
     return { success: true, data: scoped };
   }
 

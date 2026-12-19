@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { getInitials } from '@eduverse/utils';
+import { getInitials, phoneInputValue, PHONE_DIGITS } from '@eduverse/utils';
 import { GraduationCap, Search, Mail, Phone, Upload, UserPlus, Trash2, Edit2, ChevronLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth-context';
@@ -332,7 +332,8 @@ export default function HodStudentsPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Phone Number</Label>
-                <Input placeholder="1234567890" value={newStudent.phone} onChange={e => setNewStudent({...newStudent, phone: e.target.value})} />
+                <Input type="tel" inputMode="numeric" maxLength={PHONE_DIGITS} placeholder="9876543210" value={newStudent.phone} onChange={e => setNewStudent({...newStudent, phone: phoneInputValue(e.target.value)})} />
+                <p className="text-[11px] text-muted-foreground">10 digits, numbers only.</p>
               </div>
               <div className="space-y-2">
                 <Label>Section</Label>
@@ -369,7 +370,8 @@ export default function HodStudentsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Phone Number</Label>
-                  <Input value={editingStudent.phone || ''} onChange={e => setEditingStudent({...editingStudent, phone: e.target.value})} />
+                  <Input type="tel" inputMode="numeric" maxLength={PHONE_DIGITS} placeholder="9876543210" value={editingStudent.phone || ''} onChange={e => setEditingStudent({...editingStudent, phone: phoneInputValue(e.target.value)})} />
+                  <p className="text-[11px] text-muted-foreground">10 digits, numbers only.</p>
                 </div>
                 <div className="space-y-2">
                   <Label>Section</Label>

@@ -1,4 +1,5 @@
 'use client';
+import { usePathname } from 'next/navigation';
 
 import '@livekit/components-styles';
 import { useEffect, useMemo, useState } from 'react';
@@ -6,16 +7,16 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
-  LiveKitRoom, PreJoin, VideoConference, useLocalParticipant, useParticipants, type LocalUserChoices,
+  LiveKitRoom, PreJoin, VideoConference, useConnectionState, useLocalParticipant, useParticipants, type LocalUserChoices,
 } from '@livekit/components-react';
-import { DisconnectReason, RoomEvent, type Participant } from 'livekit-client';
+import { ConnectionState, DisconnectReason, RoomEvent, type Participant } from 'livekit-client';
 import { Copy, Hand, MicOff, PhoneOff, ShieldCheck, UserMinus, Users, Video, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAuth } from '@/lib/auth-context';
 import { useServerAuth } from '@/lib/use-server-auth';
-import { endMeetingAction, getMeetingJoinAction, muteParticipantsAction, removeParticipantAction } from '@/lib/meeting-actions';
+import { endMeetingAction, getMeetingJoinAction, meetingHeartbeatAction, muteParticipantsAction, removeParticipantAction } from '@/lib/meeting-actions';
 import { ConfirmDialog } from '@/components/assessments/shared';
 
 type Stage = 'prejoin' | 'in-call' | 'left' | 'ended' | 'removed';
@@ -32,9 +33,29 @@ function elapsed(since: number, now: number) {
   return `${h ? `${h}:` : ''}${String(m).padStart(h ? 2 : 1, '0')}:${String(sec).padStart(2, '0')}`;
 }
 
+const HEARTBEAT_MS = 30_000;
+
+/**
+ * Records attendance: while connected, tells the server every 30 s that this person is still in the
+ * meeting (and once more on leaving), so hosts can see who attended and for how long.
+ */
+function useAttendanceHeartbeat(meetingId: string) {
+  const { auth } = useServerAuth();
+  const state = useConnectionState();
+  const connected = state === ConnectionState.Connected;
+  useEffect(() => {
+    if (!connected) return;
+    const beat = () => { meetingHeartbeatAction(auth, meetingId).catch(() => {}); };
+    beat();
+    const t = setInterval(beat, HEARTBEAT_MS);
+    return () => { clearInterval(t); beat(); };
+  }, [connected, meetingId]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 /** Top bar + participants panel. Must render inside <LiveKitRoom>. */
 function MeetingChrome({ meetingId, title, isHost }: { meetingId: string; title: string; isHost: boolean }) {
   const { auth } = useServerAuth();
+  useAttendanceHeartbeat(meetingId);
   const { localParticipant } = useLocalParticipant();
   const participants = useParticipants({ updateOnlyOn: PARTICIPANT_EVENTS });
   const [panelOpen, setPanelOpen] = useState(false);
@@ -179,10 +200,11 @@ function StatusCard({ title, text, children }: { title: string; text: string; ch
 /** Full meeting experience: device preview, then the call. */
 export function MeetingRoom({ meetingId }: { meetingId: string }) {
   const { user } = useAuth();
+  const section = usePathname().split('/')[1] || user?.role; // '/faculty' when an HOD works as faculty
   const { auth, ready } = useServerAuth();
   const [stage, setStage] = useState<Stage>('prejoin');
   const [choices, setChoices] = useState<LocalUserChoices | null>(null);
-  const backHref = `/${user?.role}/meetings`;
+  const backHref = `/${section}/meetings`;
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['meetingJoin', meetingId],

@@ -4,6 +4,7 @@ import { uploadToR2, deleteFromR2, isR2Configured } from '@/lib/r2';
 import { mockResources } from '@eduverse/api/src/mock-data';
 import type { LearningResource, ResourceType } from '@eduverse/types';
 import { notifyTargetStudents, removeNotifications } from '@/lib/notification-store';
+import { getViewer } from '@/lib/server-viewer';
 
 function notifyResource(r: LearningResource) {
   return notifyTargetStudents(r, {
@@ -54,30 +55,21 @@ function mapSupabaseRowToResource(row: any): LearningResource {
 }
 
 interface Viewer {
+  id: string;
   role: string;
   departmentId?: string;
   academicYear?: number;
   section?: string;
 }
 
-/** Identifies the caller from the `Authorization: Bearer <access token>` header (Supabase mode). */
-async function resolveViewer(req: NextRequest, supabase: SupabaseClient): Promise<Viewer | null> {
+/**
+ * Identifies the caller from the `Authorization: Bearer <access token>` header (Supabase mode).
+ * Uses the shared, briefly cached identity lookup, so repeat requests skip two database round trips.
+ */
+async function resolveViewer(req: NextRequest, _supabase: SupabaseClient): Promise<Viewer | null> {
   const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
   if (!token) return null;
-  const { data: userData, error } = await supabase.auth.getUser(token);
-  if (error || !userData?.user) return null;
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role, department_id, academic_year, section')
-    .eq('id', userData.user.id)
-    .maybeSingle();
-  if (!profile) return null;
-  return {
-    role: profile.role,
-    departmentId: profile.department_id || undefined,
-    academicYear: profile.academic_year ? Number(profile.academic_year) : undefined,
-    section: profile.section ? String(profile.section).trim().toUpperCase() : undefined,
-  };
+  return getViewer(token);
 }
 
 /** Whether a resource targets this student (year, section, department). Untargeted fields match everyone. */
@@ -124,9 +116,9 @@ export async function GET(req: NextRequest) {
         let results = data.map(mapSupabaseRowToResource);
         if (viewer.role === 'student') {
           results = results.filter(r => visibleToStudent(r, viewer));
-        } else if (viewer.role !== 'admin' && viewer.departmentId) {
-          // Faculty / HOD: own department's resources (plus untargeted legacy ones)
-          results = results.filter(r => !r.departmentId || r.departmentId === viewer.departmentId);
+        } else if (viewer.role !== 'admin') {
+          // Faculty / HOD: only the resources they uploaded themselves
+          results = results.filter(r => r.uploadedBy === viewer.id);
         }
         results = applyFilters(results, viewer.role === 'student' ? withoutAudienceParams(searchParams) : searchParams);
         return NextResponse.json({
@@ -165,7 +157,7 @@ export async function POST(req: NextRequest) {
     const courseName = (formData.get('courseName') as string) || '';
     const courseCode = (formData.get('courseCode') as string) || '';
     const type = (formData.get('type') as ResourceType) || 'document';
-    const uploadedBy = (formData.get('uploadedBy') as string) || 'faculty-1';
+    let uploadedBy = (formData.get('uploadedBy') as string) || 'faculty-1';
     const uploadedByName = (formData.get('uploadedByName') as string) || 'Faculty Member';
 
     if (!title || !title.trim()) {
@@ -192,6 +184,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: 'Students cannot upload resources.' }, { status: 403 });
       }
       departmentId = viewer.departmentId || departmentId;
+      uploadedBy = viewer.id; // owner comes from the verified login, never from the form
     }
 
     let fileUrl = '';
@@ -356,10 +349,15 @@ export async function DELETE(req: NextRequest) {
       if (viewer.role === 'student') {
         return NextResponse.json({ success: false, error: 'Students cannot delete resources.' }, { status: 403 });
       }
-    }
-
-    // 1. Delete from Cloudflare R2 bucket if key is present
-    if (fileKey) {
+      // Only the uploader (or their HOD / an admin) may delete it; the file key comes from the database
+      const { data: row } = await authClient.from('resources').select('uploaded_by, department_id, file_key').eq('id', id).maybeSingle();
+      if (!row) return NextResponse.json({ success: false, error: 'Resource not found.' }, { status: 404 });
+      const allowed = row.uploaded_by === viewer.id || viewer.role === 'admin'
+        || (viewer.role === 'hod' && (!row.department_id || row.department_id === viewer.departmentId));
+      if (!allowed) return NextResponse.json({ success: false, error: 'You can only delete resources you uploaded.' }, { status: 403 });
+      if (row.file_key) await deleteFromR2(row.file_key);
+    } else if (fileKey) {
+      // Local development (no Supabase)
       await deleteFromR2(fileKey);
     }
 

@@ -32,7 +32,7 @@ export async function findFacultyByIdAction(
       .maybeSingle();
 
     if (error || !data) return { success: false, error: 'No faculty found with this ID' };
-    if (data.role !== 'faculty') return { success: false, error: 'This ID does not belong to a faculty member' };
+    if (data.role !== 'faculty' && data.role !== 'hod') return { success: false, error: 'This ID does not belong to a faculty member' };
 
     let departmentName = '';
     if (data.department_id) {

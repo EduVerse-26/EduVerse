@@ -12,8 +12,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 60 * 1000,
+            // Data stays fresh for 2 minutes, so moving between pages shows it instantly,
+            // and is kept in memory for 30 minutes.
+            staleTime: 2 * 60 * 1000,
+            gcTime: 30 * 60 * 1000,
             refetchOnWindowFocus: false,
+            retry: 1,
           },
         },
       })

@@ -9,14 +9,22 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { HelpCircle, Clock, Calendar, ChevronRight, Trophy, AlertCircle, User } from 'lucide-react';
 import { formatDuration } from '@eduverse/utils';
 import { useServerAuth } from '@/lib/use-server-auth';
-import { listQuizzesAction, getMyQuizAttemptsAction, getMyGrantsAction } from '@/lib/assessments-actions';
+import { getStudentQuizzesPageAction } from '@/lib/student-pages-actions';
 import { formatWhen, scheduleStatus } from '@/components/assessments/shared';
 
 export default function StudentQuizzesPage() {
   const { auth, ready } = useServerAuth();
-  const { data, isLoading } = useQuery({ queryKey: ['quizzes'], queryFn: () => listQuizzesAction(auth), enabled: ready });
-  const { data: attempts = {} } = useQuery({ queryKey: ['myQuizAttempts'], queryFn: () => getMyQuizAttemptsAction(auth), enabled: ready });
-  const { data: grants = {} } = useQuery({ queryKey: ['myGrants', 'quiz'], queryFn: () => getMyGrantsAction(auth, 'quiz'), enabled: ready });
+  // One request for the list, my attempts and my re-attempt grants. Cached data shows at once
+  // and is refreshed in the background on every visit.
+  const { data: page, isLoading } = useQuery({
+    queryKey: ['quizzes', 'studentPage'],
+    queryFn: () => getStudentQuizzesPageAction(auth),
+    enabled: ready,
+    refetchOnMount: 'always',
+  });
+  const data = page?.list;
+  const attempts = page?.attempts || {};
+  const grants = page?.grants || {};
   const quizzes = data?.success ? data.data : [];
 
   const order = { Open: 0, Upcoming: 1, Closed: 2 } as Record<string, number>;

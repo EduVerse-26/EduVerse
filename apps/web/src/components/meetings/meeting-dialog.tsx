@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Video } from 'lucide-react';
 import { toast } from 'sonner';
@@ -25,6 +25,7 @@ const chip = (on: boolean) =>
 export function MeetingDialog({ open, onOpenChange, editing }: { open: boolean; onOpenChange: (o: boolean) => void; editing?: Meeting | null }) {
   const router = useRouter();
   const { user } = useAuth();
+  const section = usePathname().split('/')[1] || user?.role; // '/faculty' when an HOD works as faculty
   const { auth, ready } = useServerAuth();
   const queryClient = useQueryClient();
 
@@ -83,7 +84,7 @@ export function MeetingDialog({ open, onOpenChange, editing }: { open: boolean; 
       queryClient.invalidateQueries({ queryKey: ['meetings'] });
       onOpenChange(false);
       if (!editing && startNow) {
-        router.push(`/${user?.role}/meetings/${res.data.id}`);
+        router.push(`/${section}/meetings/${res.data.id}`);
       } else {
         toast.success(editing ? 'Meeting updated' : 'Meeting scheduled. Invitees have been notified.');
       }

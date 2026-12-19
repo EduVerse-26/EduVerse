@@ -3,7 +3,8 @@
 import { createAdminClient, isSupabaseConfigured, registerLocalAccount, deleteLocalAccount } from '@eduverse/api';
 import { UserRole, User } from '@eduverse/types';
 import { sendHodCredentialsEmail, sendAccountDeletedEmail, getEmailTransportInfo, sendTestEmail, type SendEmailResult } from '../../../lib/email-service';
-import { mockUsers, mockDepartments } from '@eduverse/api/src/mock-data';
+import { mockUsers, mockDepartments, mockFaculty } from '@eduverse/api/src/mock-data';
+import { checkPhone } from '@eduverse/utils';
 
 // Helper to generate a secure temporary password if none provided
 function generateTemporaryPassword(): string {
@@ -30,6 +31,10 @@ export async function createAdminUserAction(input: {
       error: 'Security Policy: Administrators are exclusively authorized to create Head of Department (HOD) accounts.' 
     };
   }
+
+  const phoneCheck = checkPhone(input.phone);
+  if (!phoneCheck.ok) return { success: false, error: phoneCheck.error };
+  const phone = phoneCheck.phone;
 
   const temporaryPassword = input.password?.trim() || generateTemporaryPassword();
   const normalizedEmail = input.email.trim().toLowerCase();
@@ -79,11 +84,15 @@ export async function createAdminUserAction(input: {
         return { success: false, error: 'Could not create or find auth user in Supabase.' };
       }
 
-      // Create or update profile with must_change_password: true
+      // Create or update profile with must_change_password: true.
+      // This one profile is also the HOD's faculty account: faculty lists, course allocation,
+      // timetable and attendance all accept role 'hod', so no second login is needed.
       const { error: profileErr } = await supabase.from('profiles').upsert({
         id: userId,
         full_name: input.name,
         email: normalizedEmail,
+        phone: phone || null,
+        designation: 'Head of Department',
         role: 'hod',
         department_id: input.departmentId || null,
         status: 'active',
@@ -131,7 +140,7 @@ export async function createAdminUserAction(input: {
     name: input.name,
     email: normalizedEmail,
     role: 'hod',
-    phone: input.phone || '',
+    phone,
     departmentId: input.departmentId,
     departmentName: departmentName || undefined,
     createdAt: new Date().toISOString(),
@@ -155,9 +164,30 @@ export async function createAdminUserAction(input: {
     password: temporaryPassword,
     role: 'hod',
     mustChangePassword: true,
+    phone,
     departmentId: input.departmentId,
     departmentName,
   });
+
+  // Faculty account with the same details (same id), so the HOD can take classes and post attendance
+  const facultyRecord = {
+    id: newId,
+    userId: newId,
+    name: input.name,
+    email: normalizedEmail,
+    phone,
+    departmentId: input.departmentId || '',
+    departmentName: departmentName || '',
+    designation: 'Head of Department',
+    specialization: 'General',
+    joiningDate: new Date().toISOString().split('T')[0],
+    isActive: true,
+    courseIds: [] as string[],
+    counselingStudentIds: [] as string[],
+  };
+  const facultyIdx = mockFaculty.findIndex(f => f.email.toLowerCase() === normalizedEmail);
+  if (facultyIdx !== -1) mockFaculty[facultyIdx] = { ...mockFaculty[facultyIdx], ...facultyRecord };
+  else mockFaculty.unshift(facultyRecord);
 
   // If department specified, assign in mockDepartments
   if (input.departmentId) {
@@ -243,6 +273,10 @@ export async function deleteAdminUserAction(userId: string) {
         .update({ faculty_id: null })
         .eq('faculty_id', userId);
 
+      // Free the students this user counselled (and drop their own counsellor link if a student)
+      await supabase.from('counselling_assignments').delete().eq('counsellor_id', userId);
+      await supabase.from('counselling_assignments').delete().eq('student_id', userId);
+
       // Delete from profiles table
       const { error: profileErr } = await supabase
         .from('profiles')
@@ -298,6 +332,10 @@ export async function deleteAdminUserAction(userId: string) {
   if (userEmail) {
     deleteLocalAccount(userEmail);
   }
+
+  // Remove the HOD's linked faculty record
+  const facIdx = mockFaculty.findIndex(f => f.userId === userId || (userEmail && f.email.toLowerCase() === userEmail.toLowerCase()));
+  if (facIdx !== -1) mockFaculty.splice(facIdx, 1);
 
   // Clear from mock departments if this user was an HOD
   mockDepartments.forEach(dept => {

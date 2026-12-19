@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getFileFromR2 } from '@/lib/r2';
+import { getFileFromR2, getR2FileUrl } from '@/lib/r2';
 
 function getMimeType(key: string, fallback: string = 'application/octet-stream'): string {
   if (fallback && fallback !== 'application/octet-stream') return fallback;
@@ -31,6 +31,12 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    // Fast path: send the browser straight to Cloudflare instead of streaming the file through here
+    const ext = key.split('.').pop()?.toLowerCase() || '';
+    const typeFromName = getMimeType(key, '');
+    const direct = await getR2FileUrl(key, { contentType: typeFromName || undefined }).catch(() => null);
+    if (direct && ext !== 'html' && ext !== 'svg') return NextResponse.redirect(direct, 302);
+
     const file = await getFileFromR2(key);
 
     if (!file) {
@@ -53,6 +59,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     console.error('Error fetching file from R2:', err);
-    return NextResponse.json({ error: 'Failed to retrieve file from storage' }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to retrieve file from storage', ...(process.env.NODE_ENV !== 'production' ? { detail: String(err?.message || err) } : {}) }, { status: 500 });
   }
 }

@@ -83,7 +83,22 @@ async function loadRoster(v: Viewer): Promise<Result<RosterStudent[]>> {
     .in('student_id', students.map((s: any) => s.id));
   if (aErr) return { success: false, error: dbError(aErr) };
 
-  const byStudent = new Map<string, AssignmentRow>((rows || []).map((r: any) => [r.student_id, {
+  // Assignments whose counsellor account was deleted would lock those students forever: release them.
+  let live = rows || [];
+  const counsellorIds = [...new Set(live.map((r: any) => r.counsellor_id))];
+  if (counsellorIds.length) {
+    const { data: staff } = await supabase.from('profiles').select('id').in('id', counsellorIds);
+    if (staff) {
+      const existing = new Set(staff.map((s: any) => s.id));
+      const orphaned = counsellorIds.filter(id => !existing.has(id));
+      if (orphaned.length) {
+        await supabase.from('counselling_assignments').delete().in('counsellor_id', orphaned);
+        live = live.filter((r: any) => existing.has(r.counsellor_id));
+      }
+    }
+  }
+
+  const byStudent = new Map<string, AssignmentRow>(live.map((r: any) => [r.student_id, {
     counsellorId: r.counsellor_id, counsellorName: r.counsellor_name || 'Staff', counsellorRole: r.counsellor_role, studentId: r.student_id,
   }]));
   return {

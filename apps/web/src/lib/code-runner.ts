@@ -1,7 +1,7 @@
 /**
  * Executes student programs for Run / Submit. Server-only (do not import from client code).
  *
- * Engine is chosen by env (apps/web/.env.local):
+ * Engine is chosen by env (.env.local (project root)):
  *   JUDGE0_URL (+ JUDGE0_API_KEY)  → Judge0 (e.g. https://judge0-ce.p.rapidapi.com) — sandboxed
  *   PISTON_URL (+ PISTON_API_KEY)  → self-hosted Piston (e.g. http://localhost:2000) — sandboxed
  *   CODE_RUNNER=local              → runs on THIS machine with no sandbox (development only)

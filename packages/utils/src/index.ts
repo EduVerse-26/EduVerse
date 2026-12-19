@@ -223,3 +223,36 @@ export function getVerdictColor(verdict: string): string {
 export function delay(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
+
+// ============================================================
+// Phone Numbers
+// ============================================================
+
+/** Phone numbers are exactly 10 digits. */
+export const PHONE_DIGITS = 10;
+
+/** Removes spaces, dashes, dots and brackets; keeps everything else so invalid input is still caught. */
+export function normalizePhone(phone: unknown): string {
+  return String(phone ?? '').replace(/[\s\-().]/g, '');
+}
+
+export function isValidPhone(phone: unknown): boolean {
+  return /^\d{10}$/.test(normalizePhone(phone));
+}
+
+/** Keeps only digits, capped at 10: use in phone input onChange handlers. */
+export function phoneInputValue(value: string): string {
+  return value.replace(/\D/g, '').slice(0, PHONE_DIGITS);
+}
+
+export const PHONE_ERROR = 'Phone number must be exactly 10 digits.';
+
+/**
+ * Validates an optional phone: empty is allowed, anything else must be exactly 10 digits.
+ * Returns the cleaned number, or an error.
+ */
+export function checkPhone(phone: unknown, required = false): { ok: true; phone: string } | { ok: false; error: string } {
+  const clean = normalizePhone(phone);
+  if (!clean) return required ? { ok: false, error: 'Phone number is required.' } : { ok: true, phone: '' };
+  return isValidPhone(clean) ? { ok: true, phone: clean } : { ok: false, error: PHONE_ERROR };
+}

@@ -103,7 +103,7 @@ export async function searchFacultyByEmailAction(email: string) {
       .single();
       
     if (error || !data) return { success: false, error: 'Faculty not found with this email' };
-    if (data.role !== 'faculty') return { success: false, error: 'User found is not a faculty member' };
+    if (data.role !== 'faculty' && data.role !== 'hod') return { success: false, error: 'User found is not a faculty member' };
     
     return { success: true, faculty: data };
   }

@@ -1,4 +1,5 @@
 import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 // In-memory fallback storage, used ONLY when R2 credentials are not set in .env.local.
 // When R2 is configured, upload failures are reported instead of silently falling back,
@@ -137,6 +138,27 @@ export async function deleteFromR2(key: string): Promise<boolean> {
     console.error('[R2 Storage] Error deleting object from R2:', describeR2Error(err));
     return false;
   }
+}
+
+/**
+ * A short-lived link the browser can open straight from Cloudflare, so files don't pass through
+ * this server. Uses R2_PUBLIC_URL when set. Returns null when R2 isn't configured (in-memory files).
+ */
+export async function getR2FileUrl(key: string, opts: { download?: boolean; filename?: string; contentType?: string } = {}): Promise<string | null> {
+  if (!isR2Configured()) return null;
+  const { publicUrl } = r2Config();
+  if (publicUrl && !opts.download) return `${publicUrl.replace(/\/$/, '')}/${key.split('/').map(encodeURIComponent).join('/')}`;
+  const filename = (opts.filename || key.split('/').pop() || 'file').replace(/["\r\n]/g, '');
+  return getSignedUrl(
+    getR2Client()!,
+    new GetObjectCommand({
+      Bucket: getR2BucketName(),
+      Key: key,
+      ResponseContentDisposition: `${opts.download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(filename)}`,
+      ...(opts.contentType ? { ResponseContentType: opts.contentType } : {}),
+    }),
+    { expiresIn: 10 * 60 },
+  );
 }
 
 /** Retrieves a file from Cloudflare R2 bucket (or the in-memory cache for files uploaded without R2) */

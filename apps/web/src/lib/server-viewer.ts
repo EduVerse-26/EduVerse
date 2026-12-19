@@ -40,6 +40,43 @@ export async function getViewer(token: string | undefined, localHint?: LocalUser
   }
   if (!token) return null;
 
+  // Every server action starts here, and each Supabase round trip is slow (~300 ms), so the
+  // verified identity is cached per access token for a short time.
+  const now = Date.now();
+  const hit = viewerCache.get(token);
+  if (hit && hit.expires > now) return hit.viewer;
+  const expMs = tokenExpiryMs(token);
+  if (expMs && expMs <= now) return null;
+
+  const viewer = loadViewer(token);
+  viewerCache.set(token, { viewer, expires: Math.min(now + VIEWER_TTL_MS, expMs || Infinity) });
+  viewer.then(v => { if (!v) viewerCache.delete(token); }, () => viewerCache.delete(token));
+  if (viewerCache.size > 1000) {
+    for (const [k, e] of viewerCache) if (e.expires <= now) viewerCache.delete(k);
+    if (viewerCache.size > 1000) viewerCache.delete(viewerCache.keys().next().value!);
+  }
+  return viewer;
+}
+
+const VIEWER_TTL_MS = 60_000;
+const viewerCache = new Map<string, { viewer: Promise<Viewer | null>; expires: number }>();
+
+/** Forget cached identities, e.g. after a profile's role, department, year or section changes. */
+export async function clearViewerCache() {
+  viewerCache.clear();
+}
+
+/** Reads the `exp` claim of a JWT (no verification: only used to stop caching an expired token). */
+function tokenExpiryMs(token: string): number | undefined {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+    return typeof payload.exp === 'number' ? payload.exp * 1000 : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function loadViewer(token: string): Promise<Viewer | null> {
   const supabase = createAdminClient();
   const { data: userData, error } = await supabase.auth.getUser(token);
   if (error || !userData?.user) return null;

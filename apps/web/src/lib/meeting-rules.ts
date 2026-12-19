@@ -30,6 +30,14 @@ export interface Meeting extends MeetingAudience {
   endsAt: string;
   endedAt: string | null;
   createdAt: string;
+  /** When "you missed this meeting" alerts went out (null = not yet). */
+  missedAlertsSentAt?: string | null;
+}
+
+/** Who may see a meeting's attendance: its host, the department's HOD, or an admin. */
+export function canViewAttendance(m: Pick<Meeting, 'hostId' | 'departmentId'>, v: { id: string; role: string; departmentId?: string | null }): boolean {
+  if (m.hostId === v.id || v.role === 'admin') return true;
+  return v.role === 'hod' && !!m.departmentId && m.departmentId === v.departmentId;
 }
 
 export type MeetingStatus = 'upcoming' | 'open' | 'ended';

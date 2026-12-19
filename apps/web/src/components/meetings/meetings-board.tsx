@@ -1,9 +1,10 @@
 'use client';
+import { usePathname } from 'next/navigation';
 
 import { useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, CalendarClock, Plus, Users, Video } from 'lucide-react';
+import { AlertCircle, CalendarClock, ClipboardList, Plus, Users, Video } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,16 +17,19 @@ import { audienceSummary, canHostMeetings, type Meeting } from '@/lib/meeting-ru
 import { YEAR_LABELS } from '@/lib/resource-audience';
 import { ConfirmDialog, formatWhen } from '@/components/assessments/shared';
 import { MeetingDialog } from './meeting-dialog';
+import { AttendanceDialog, formatAttendedTime } from './attendance-dialog';
 
 /** Meetings page for HOD, Faculty and Students. */
 export function MeetingsBoard() {
   const { user } = useAuth();
+  const basePath = usePathname().split('/')[1] || user?.role; // '/faculty' when an HOD works as faculty
   const { auth, ready } = useServerAuth();
   const queryClient = useQueryClient();
   const canHost = !!user && canHostMeetings(user.role);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Meeting | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'cancel' | 'end'; meeting: MeetingListItem } | null>(null);
+  const [attendanceFor, setAttendanceFor] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['meetings', user?.id],
@@ -59,15 +63,27 @@ export function MeetingsBoard() {
             {m.status === 'upcoming' && <Badge variant="secondary" className="text-[10px]">Upcoming</Badge>}
             {m.status === 'ended' && <Badge variant="outline" className="text-[10px]">Ended</Badge>}
             {m.isHost && <Badge variant="outline" className="text-[10px] text-primary border-primary/30">Host</Badge>}
+            {!m.isHost && !m.isInvitee && <Badge variant="outline" className="text-[10px]">Department meeting</Badge>}
+            {m.isInvitee && !m.isHost && m.myAttendedSeconds !== null && (
+              <Badge variant="success" className="text-[10px]">Attended • {formatAttendedTime(m.myAttendedSeconds)}</Badge>
+            )}
+            {m.isInvitee && !m.isHost && m.status === 'ended' && m.myAttendedSeconds === null && (
+              <Badge variant="destructive" className="text-[10px]">Missed</Badge>
+            )}
           </div>
           {m.description && <p className="text-xs text-muted-foreground line-clamp-2">{m.description}</p>}
           <div className="flex items-center gap-4 flex-wrap text-[11px] text-muted-foreground">
             <span className="flex items-center gap-1"><CalendarClock className="w-3 h-3" />{formatWhen(m.startsAt)} – {new Date(m.endsAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>
             {!m.isHost && <span>Host: {m.hostName}</span>}
-            {m.isHost && <span className="flex items-center gap-1"><Users className="w-3 h-3" />{audienceSummary(m, YEAR_LABELS)}</span>}
+            {(m.isHost || m.canViewAttendance) && <span className="flex items-center gap-1"><Users className="w-3 h-3" />{audienceSummary(m, YEAR_LABELS)}</span>}
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {m.canViewAttendance && m.status !== 'upcoming' && (
+            <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5" onClick={() => setAttendanceFor(m.id)}>
+              <ClipboardList className="w-3.5 h-3.5" />Attendance
+            </Button>
+          )}
           {m.isHost && m.status !== 'ended' && (
             <>
               <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setEditing(m)}>Edit</Button>
@@ -76,9 +92,9 @@ export function MeetingsBoard() {
                 : <Button variant="ghost" size="sm" className="h-8 text-xs text-destructive" onClick={() => setConfirm({ kind: 'cancel', meeting: m })}>Cancel</Button>}
             </>
           )}
-          {m.status !== 'ended' && (m.status === 'open' || m.isHost ? (
+          {m.status !== 'ended' && (m.isInvitee || m.isHost) && (m.status === 'open' || m.isHost ? (
             <Button asChild size="sm" className="h-8 text-xs gap-1.5">
-              <Link href={`/${user?.role}/meetings/${m.id}`}><Video className="w-3.5 h-3.5" />{m.isHost ? 'Start / Join' : 'Join'}</Link>
+              <Link href={`/${basePath}/meetings/${m.id}`}><Video className="w-3.5 h-3.5" />{m.isHost ? 'Start / Join' : 'Join'}</Link>
             </Button>
           ) : (
             <Button size="sm" variant="outline" className="h-8 text-xs" disabled>Opens 15 min before</Button>
@@ -133,6 +149,7 @@ export function MeetingsBoard() {
         </div>
       )}
 
+      <AttendanceDialog meetingId={attendanceFor} onClose={() => setAttendanceFor(null)} />
       <MeetingDialog open={creating || !!editing} onOpenChange={(o) => { if (!o) { setCreating(false); setEditing(null); } }} editing={editing} />
       <ConfirmDialog
         open={!!confirm}

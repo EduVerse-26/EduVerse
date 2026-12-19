@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { listResources, deleteResource } from '@eduverse/api';
 import { getFacultyTeachingOptionsAction } from '@/lib/assessments-actions';
@@ -51,23 +51,33 @@ export default function ResourcesPage() {
   });
 
   // Fetch learning resources from Supabase / API
+  // Loaded once; search and filters run in the browser, so typing doesn't wait on the server.
   const {
-    data: resources,
+    data: allResources,
     isLoading,
     refetch,
   } = useQuery({
-    queryKey: ['resources', selectedCourse, selectedType, searchQuery, selectedYear],
+    queryKey: ['resources'],
     queryFn: async () => {
-      const res = await listResources({
-        courseId: selectedCourse,
-        search: searchQuery,
-        type: selectedType,
-        academicYear: selectedYear === 'all' ? undefined : Number(selectedYear),
-      });
+      const res = await listResources();
       if (res.error) toast.error(res.error);
       return res.data;
     },
   });
+
+  const resources = useMemo(() => {
+    const search = searchQuery.trim().toLowerCase();
+    const year = selectedYear === 'all' ? 0 : Number(selectedYear);
+    return (allResources || []).filter(r =>
+      (selectedCourse === 'all' || r.courseId === selectedCourse) &&
+      (selectedType === 'all' || r.type === selectedType) &&
+      (!year || r.academicYear === year) &&
+      (!search ||
+        r.title.toLowerCase().includes(search) ||
+        (r.description || '').toLowerCase().includes(search) ||
+        (r.fileName || '').toLowerCase().includes(search))
+    );
+  }, [allResources, searchQuery, selectedCourse, selectedType, selectedYear]);
 
   // Delete mutation
   const deleteMutation = useMutation({

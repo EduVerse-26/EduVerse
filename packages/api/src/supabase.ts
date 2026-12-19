@@ -57,11 +57,18 @@ export const createClientServer = (
   );
 };
 
+// One shared service-role client per server process (it keeps no session, so sharing is safe)
+// instead of building a new client, and new connections, on every call.
+let _adminClient: any = null;
+let _adminClientKey = '';
+
 export const createAdminClient = () => {
   const { createClient } = require('@supabase/supabase-js');
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || 'placeholder-service-role-key';
-  return createClient(
+  if (_adminClient && _adminClientKey === url + key) return _adminClient;
+  _adminClientKey = url + key;
+  _adminClient = createClient(
     url,
     key,
     {
@@ -71,4 +78,5 @@ export const createAdminClient = () => {
       }
     }
   );
+  return _adminClient;
 };

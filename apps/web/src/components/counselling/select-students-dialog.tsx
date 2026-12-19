@@ -29,6 +29,7 @@ function Picker({ roster, onClose }: { roster: RosterStudent[]; onClose: () => v
   const available = shown.filter(s => !s.counsellorId || s.counsellorId === user?.id);
   const allShownSelected = available.length > 0 && available.every(s => selected.has(s.id));
   const unknownYear = roster.filter(s => !s.academicYear).length;
+  const takenInYear = yearStudents.filter(s => s.counsellorId && s.counsellorId !== user?.id).length;
 
   const update = (fn: (next: Set<string>) => void) => setSelected(prev => { const next = new Set(prev); fn(next); return next; });
 
@@ -77,6 +78,13 @@ function Picker({ roster, onClose }: { roster: RosterStudent[]; onClose: () => v
             Select all
           </label>
         </div>
+
+        {takenInYear > 0 && (
+          <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300">
+            {takenInYear === yearStudents.length ? 'All' : takenInYear} {YEAR_LABELS[Number(year)]} student{takenInYear === 1 ? '' : 's'} already {takenInYear === 1 ? 'has' : 'have'} a counsellor and can&apos;t be selected.
+            A student can have only one counsellor, so their current counsellor must remove them first.
+          </p>
+        )}
 
         <div className="rounded-xl border border-border/70 divide-y divide-border/60 max-h-80 overflow-y-auto">
           {shown.map(s => {

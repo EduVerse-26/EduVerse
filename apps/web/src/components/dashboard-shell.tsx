@@ -16,7 +16,7 @@ import {
   LayoutDashboard, Building2, UserCog, Users, GraduationCap, BookOpen,
   Calendar, BarChart3, Megaphone, ClipboardCheck, FolderOpen, FileText,
   HelpCircle, Code2, ClipboardList, MessageCircle, TrendingUp, Bell,
-  Settings, LogOut, Moon, Sun, ChevronLeft, Menu, Search, Check, UserCircle, Video,
+  Settings, LogOut, Moon, Sun, ChevronLeft, Menu, Search, Check, UserCircle, Video, ArrowLeftRight,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { getInitials } from '@eduverse/utils';
@@ -76,8 +76,12 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
 
   const isChangePasswordRoute = !!user && pathname === `/${user.role}/change-password`;
 
+  // An HOD also has a faculty account (same login). Under /faculty they work as faculty.
+  const isHodAsFaculty = user?.role === 'hod' && (pathname === '/faculty' || pathname.startsWith('/faculty/'));
+  const viewRole = isHodAsFaculty ? 'faculty' : user?.role;
+
   const navItems: NavItem[] = (() => {
-    switch (user?.role) {
+    switch (viewRole) {
       case 'admin': return ADMIN_NAV;
       case 'hod': return HOD_NAV;
       case 'faculty': return FACULTY_NAV;
@@ -86,7 +90,9 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
     }
   })();
 
-  const roleLabel = ROLES.find(r => r.value === user?.role);
+  const roleLabel = isHodAsFaculty
+    ? { label: 'Faculty (HOD)' }
+    : ROLES.find(r => r.value === user?.role);
 
   // Prevent rendering the shell if not authenticated to avoid flashing
   // Change-password screen is shown full-page, without sidebar/header
@@ -141,7 +147,7 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
         {/* Navigation List with Generous Whitespace */}
         <nav className="flex-1 overflow-y-auto py-3 px-3 space-y-1.5">
           {navItems.map((item) => {
-            const isActive = pathname === item.href || (item.href !== `/${user?.role}` && pathname.startsWith(item.href));
+            const isActive = pathname === item.href || (item.href !== `/${viewRole}` && pathname.startsWith(item.href));
             if (item.children?.length) {
               const open = !sidebarCollapsed && (expandedNav === item.href || (expandedNav === null && isActive));
               return (
@@ -305,7 +311,19 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
                   </div>
                 </DropdownMenuLabel>
 
-                <DropdownMenuItem onClick={() => router.push(`/${user?.role}/profile`)} className="cursor-pointer rounded-xl p-2">
+                {user?.role === 'hod' && (
+                  <>
+                    <DropdownMenuItem
+                      onClick={() => router.push(isHodAsFaculty ? '/hod' : '/faculty')}
+                      className="cursor-pointer rounded-xl p-2 font-medium text-primary focus:text-primary"
+                    >
+                      <ArrowLeftRight className="w-4 h-4 mr-2" />
+                      {isHodAsFaculty ? 'Switch to HOD' : 'Switch to Faculty'}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                <DropdownMenuItem onClick={() => router.push(`/${viewRole}/profile`)} className="cursor-pointer rounded-xl p-2">
                   <UserCircle className="w-4 h-4 mr-2" />
                   My Profile
                 </DropdownMenuItem>

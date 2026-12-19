@@ -4,7 +4,7 @@
  * AI generation of quiz questions and coding problems from a topic, using structured
  * outputs (the response must match the Zod schema).
  *
- * Provider (set in apps/web/.env.local) — the first one configured is used:
+ * Provider (set in .env.local (project root)) — the first one configured is used:
  *  - GROQ_API_KEY        → Groq        (model: GROQ_MODEL, default openai/gpt-oss-120b)
  *  - OPENROUTER_API_KEY  → OpenRouter  (model: OPENROUTER_MODEL, default anthropic/claude-opus-5.5)
  *  - ANTHROPIC_API_KEY   → Anthropic API directly
@@ -78,7 +78,7 @@ const PROVIDERS: CompatProvider[] = [
 
 const activeProvider = () => PROVIDERS.find(p => envKey(p.keyVar));
 
-const NOT_CONFIGURED = 'AI generation is not configured. Add GROQ_API_KEY (or OPENROUTER_API_KEY) to apps/web/.env.local and restart the server.';
+const NOT_CONFIGURED = 'AI generation is not configured. Add GROQ_API_KEY (or OPENROUTER_API_KEY) to .env.local (project root) and restart the server.';
 
 const CONCISE_HINT =
   'Output rules: respond with a single JSON object only. Keep every string concise (no padding, no repeated characters, ' +
@@ -136,7 +136,7 @@ async function generateViaCompatProvider<T>(p: CompatProvider, schema: z.ZodType
     const msg: string = body?.error?.message || `HTTP ${res.status}`;
     const code: string = body?.error?.code || '';
     if (code === 'json_validate_failed' || /failed to generate json|failed_generation/i.test(msg)) return { kind: 'json_failed' };
-    if (res.status === 401) return { kind: 'error', error: `Invalid ${p.keyVar}. Check apps/web/.env.local.` };
+    if (res.status === 401) return { kind: 'error', error: `Invalid ${p.keyVar}. Check .env.local (project root).` };
     if (res.status === 402) return { kind: 'error', error: p.creditsHint || `${p.name}: out of credits.` };
     if (res.status === 429 || res.status === 413) {
       const wait = msg.match(/try again in ([\d.]+m?[\d.]*s)/i)?.[1];
@@ -225,7 +225,7 @@ async function generateStructured<T>(
     return { success: true, data: response.parsed_output as T };
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError) {
-      return { success: false, error: 'Invalid ANTHROPIC_API_KEY. Check apps/web/.env.local.' };
+      return { success: false, error: 'Invalid ANTHROPIC_API_KEY. Check .env.local (project root).' };
     }
     if (error instanceof Anthropic.RateLimitError) {
       return { success: false, error: 'AI rate limit reached. Wait a moment and try again.' };

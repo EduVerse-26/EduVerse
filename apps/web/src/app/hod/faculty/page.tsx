@@ -11,12 +11,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Label } from '@/components/ui/label';
 import { UserCog, Search, Mail, Phone, BookOpen, UserPlus, Upload, Download, FileSpreadsheet } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { getInitials } from '@eduverse/utils';
+import { getInitials, phoneInputValue, PHONE_DIGITS } from '@eduverse/utils';
 import { useAuth } from '@/lib/auth-context';
 import { getFacultyAction, addFacultyAction, addBulkFacultyAction, deleteFacultyAction, editFacultyAction } from './actions';
 import { Trash2, Edit2 } from 'lucide-react';
 import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
+
+/** The HOD's own faculty account (created with the HOD) is listed here but can't be deleted from this page. */
+const isHodRecord = (f: any) => !!f?.isHod || f?.designation === 'Head of Department';
 
 export default function HodFacultyPage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -234,6 +237,7 @@ export default function HodFacultyPage() {
                         {f.name}
                       </h3>
                       <p className="text-xs text-muted-foreground truncate">{f.designation}</p>
+                      {isHodRecord(f) && <Badge variant="info" className="text-[10px] mt-1">HOD</Badge>}
                     </div>
                   </div>
                   <Badge variant={f.isActive ? "success" : "secondary"} className="text-[10px] shrink-0">
@@ -288,7 +292,8 @@ export default function HodFacultyPage() {
             </div>
             <div className="space-y-2">
               <Label>Phone Number</Label>
-              <Input placeholder="1234567890" value={newFaculty.phone} onChange={e => setNewFaculty({...newFaculty, phone: e.target.value})} />
+              <Input type="tel" inputMode="numeric" maxLength={PHONE_DIGITS} placeholder="9876543210" value={newFaculty.phone} onChange={e => setNewFaculty({...newFaculty, phone: phoneInputValue(e.target.value)})} />
+              <p className="text-[11px] text-muted-foreground">10 digits, numbers only.</p>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -328,7 +333,8 @@ export default function HodFacultyPage() {
               </div>
               <div className="space-y-2">
                 <Label>Phone Number</Label>
-                <Input value={editingFaculty.phone || ''} onChange={e => setEditingFaculty({...editingFaculty, phone: e.target.value})} />
+                <Input type="tel" inputMode="numeric" maxLength={PHONE_DIGITS} placeholder="9876543210" value={editingFaculty.phone || ''} onChange={e => setEditingFaculty({...editingFaculty, phone: phoneInputValue(e.target.value)})} />
+                <p className="text-[11px] text-muted-foreground">10 digits, numbers only.</p>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -343,6 +349,7 @@ export default function HodFacultyPage() {
             </div>
           )}
           <DialogFooter className="flex items-center sm:justify-between">
+            {editingFaculty && isHodRecord(editingFaculty) ? <span /> : (
             <Button variant="destructive" type="button" onClick={async () => {
               if (confirm('Are you sure you want to delete this faculty member? This action cannot be undone.')) {
                 toast.loading('Deleting faculty...');
@@ -360,6 +367,7 @@ export default function HodFacultyPage() {
               <Trash2 className="w-4 h-4 mr-2" />
               Delete Faculty
             </Button>
+            )}
             <div className="flex items-center gap-2 mt-4 sm:mt-0">
               <Button variant="outline" onClick={() => setIsEditOpen(false)}>Cancel</Button>
               <Button onClick={() => editMutation.mutate()} disabled={editMutation.isPending}>

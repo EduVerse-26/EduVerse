@@ -95,9 +95,9 @@ function canManage(v: Viewer, item: { facultyId: string; departmentId?: string }
   return v.role === 'hod' && (!item.departmentId || item.departmentId === v.departmentId);
 }
 
+/** Staff lists show only what that person created (an HOD in the Faculty view too); admins see everything. */
 function staffScope<T extends { facultyId: string; departmentId?: string }>(v: Viewer, list: T[]) {
   if (v.role === 'admin') return list;
-  if (v.role === 'hod') return list.filter(i => !i.departmentId || i.departmentId === v.departmentId);
   const ids = idsFor(v.id);
   return list.filter(i => ids.has(i.facultyId));
 }
@@ -274,7 +274,7 @@ export async function getFacultyTeachingOptionsAction(auth: Auth): Promise<Teach
 // Quizzes
 // ============================================================
 
-async function loadAllQuizzes(): Promise<Quiz[] | { error: string }> {
+async function loadAllQuizzes(withCounts = true): Promise<Quiz[] | { error: string }> {
   const supabase = db();
   if (!supabase) {
     return mockQuizzes.map(q => ({ ...q, attemptsCount: mockQuizAttempts.filter(a => a.quizId === q.id).length || q.attemptsCount || 0 }));
@@ -282,7 +282,7 @@ async function loadAllQuizzes(): Promise<Quiz[] | { error: string }> {
   const { data, error } = await supabase.from('quizzes').select('*').order('created_at', { ascending: false });
   if (error || !data) return { error: dbError(error!) };
   const counts = new Map<string, number>();
-  if (data.length) {
+  if (withCounts && data.length) {
     const { data: attempts } = await supabase.from('quiz_attempts').select('quiz_id').in('quiz_id', data.map((r: any) => r.id));
     attempts?.forEach((a: any) => counts.set(a.quiz_id, (counts.get(a.quiz_id) || 0) + 1));
   }
@@ -296,11 +296,11 @@ async function loadQuiz(id: string): Promise<Quiz | null> {
   return data ? rowToQuiz(data) : null;
 }
 
-/** Faculty: own quizzes (HOD: department). Student: published quizzes for their year & section (answers removed). */
+/** Faculty / HOD: only the quizzes they created. Student: published quizzes for their year & section (answers removed). */
 export async function listQuizzesAction(auth: Auth): Promise<Result<Quiz[]>> {
   const v = await getViewer(auth.token, auth.local);
   if (!v) return { success: false, error: NOT_SIGNED_IN };
-  const all = await loadAllQuizzes();
+  const all = await loadAllQuizzes(v.role !== 'student'); // attempt counts are only shown to staff
   if ('error' in all) return { success: false, error: all.error };
   if (v.role === 'student') {
     return { success: true, data: all.filter(q => q.isPublished && visibleToStudent(q, v)).map(sanitizeQuiz) };
