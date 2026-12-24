@@ -4,20 +4,32 @@ import { createAdminClient, isSupabaseConfigured, registerLocalAccount } from '@
 import { sendStudentCredentialsEmail } from '../../../lib/email-service';
 import { checkPhone } from '@eduverse/utils';
 import { mockStudents, mockDepartments } from '@eduverse/api/src/mock-data';
+import type { Auth } from '../../../lib/assessments-actions';
+import { requireHod, personInDepartment, reusableAccountError, NOT_IN_DEPARTMENT } from '../../../lib/caller-guard';
 
 function generatePassword() {
   return 'Stu@' + Math.random().toString(36).substring(2, 7).toUpperCase() + '!';
 }
 
-export async function addStudentAction(input: {
+interface NewStudent {
   name: string;
   email: string;
   phone: string;
-  departmentId: string;
+  departmentId?: string; // ignored: the HOD's own department is always used
   rollNumber: string;
   academicYear: number;
   section: string;
-}) {
+}
+
+/** HOD only. The student is created in the calling HOD's department. */
+export async function addStudentAction(auth: Auth, input: NewStudent) {
+  const g = await requireHod(auth);
+  if (!g.ok) return { success: false, error: g.error };
+  return createStudent({ ...input, departmentId: g.viewer.departmentId! });
+}
+
+async function createStudent(input: NewStudent & { departmentId: string }) {
+  if (!input?.name?.trim() || !input?.email?.trim()) return { success: false, error: 'Name and email are required.' };
   const phoneCheck = checkPhone(input.phone);
   if (!phoneCheck.ok) return { success: false, error: phoneCheck.error };
   input = { ...input, phone: phoneCheck.phone };
@@ -53,6 +65,8 @@ export async function addStudentAction(input: {
           userId = list.data.users.find((u: any) => u.email?.toLowerCase() === normalizedEmail)?.id;
         }
         if (userId) {
+          const conflict = await reusableAccountError(supabase, userId, 'student', input.departmentId);
+          if (conflict) return { success: false, error: conflict };
           await supabase.auth.admin.updateUserById(userId, { password, email_confirm: true });
         } else {
           return { success: false, error: authErr.message };
@@ -105,7 +119,12 @@ export async function addStudentAction(input: {
   return { success: true, password, emailResult };
 }
 
-export async function addBulkStudentAction(studentList: any[], departmentId: string) {
+/** HOD only. Every student is created in the calling HOD's department. */
+export async function addBulkStudentAction(auth: Auth, studentList: any[]) {
+  const g = await requireHod(auth);
+  if (!g.ok) return { success: false, error: g.error, successCount: 0, emailSentCount: 0, errors: [g.error], emailWarnings: [] as string[] };
+  const departmentId = g.viewer.departmentId!;
+  if (!Array.isArray(studentList)) studentList = [];
   let successCount = 0;
   let emailSentCount = 0;
   let errors: string[] = [];
@@ -113,7 +132,7 @@ export async function addBulkStudentAction(studentList: any[], departmentId: str
   
   for (const student of studentList) {
     const email = student.Email || student.email;
-    const res = await addStudentAction({
+    const res = await createStudent({
       name: student.Name || student.name || 'Unknown',
       email,
       phone: student.Phone?.toString() || student.phone?.toString() || '',
@@ -138,7 +157,11 @@ export async function addBulkStudentAction(studentList: any[], departmentId: str
   return { success: true, successCount, emailSentCount, errors, emailWarnings };
 }
 
-export async function getStudentsAction(departmentId: string) {
+/** HOD only: the students of the calling HOD's department. */
+export async function getStudentsAction(auth: Auth) {
+  const g = await requireHod(auth);
+  if (!g.ok) return [];
+  const departmentId = g.viewer.departmentId!;
   if (isSupabaseConfigured()) {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(departmentId);
     if (!isUuid) return [];
@@ -171,8 +194,12 @@ export async function getStudentsAction(departmentId: string) {
   return mockStudents.filter(s => s.departmentId === departmentId).map(s => ({...s, academicYear: 1}));
 }
 
-export async function deleteStudentAction(userId: string) {
+/** HOD only, and only for a student of the HOD's own department. */
+export async function deleteStudentAction(auth: Auth, userId: string) {
+  const g = await requireHod(auth);
+  if (!g.ok) return { success: false, error: g.error };
   if (!userId) return { success: false, error: 'User ID is required' };
+  if (!(await personInDepartment(userId, 'student', g.viewer.departmentId!))) return { success: false, error: NOT_IN_DEPARTMENT };
 
   if (isSupabaseConfigured()) {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId);
@@ -191,7 +218,8 @@ export async function deleteStudentAction(userId: string) {
   return { success: true };
 }
 
-export async function editStudentAction(input: {
+/** HOD only, and only for a student of the HOD's own department. */
+export async function editStudentAction(auth: Auth, input: {
   userId: string;
   name: string;
   phone: string;
@@ -199,6 +227,10 @@ export async function editStudentAction(input: {
   academicYear: number;
   section: string;
 }) {
+  const g = await requireHod(auth);
+  if (!g.ok) return { success: false, error: g.error };
+  if (!input?.userId) return { success: false, error: 'User ID is required' };
+  if (!(await personInDepartment(input.userId, 'student', g.viewer.departmentId!))) return { success: false, error: NOT_IN_DEPARTMENT };
   const phoneCheck = checkPhone(input.phone);
   if (!phoneCheck.ok) return { success: false, error: phoneCheck.error };
   input = { ...input, phone: phoneCheck.phone };
@@ -211,7 +243,7 @@ export async function editStudentAction(input: {
       roll_number: input.rollNumber,
       academic_year: input.academicYear,
       section: input.section
-    }).eq('id', input.userId);
+    }).eq('id', input.userId).eq('role', 'student').eq('department_id', g.viewer.departmentId!);
     
     if (error) return { success: false, error: error.message };
     return { success: true };

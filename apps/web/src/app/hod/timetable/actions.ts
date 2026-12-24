@@ -2,6 +2,8 @@
 
 import { createAdminClient, isSupabaseConfigured } from '@eduverse/api';
 import { mockFaculty, mockDepartments } from '@eduverse/api/src/mock-data';
+import type { Auth } from '../../../lib/assessments-actions';
+import { requireHod } from '../../../lib/caller-guard';
 
 export interface TimetableFacultyOption {
   id: string;
@@ -12,12 +14,15 @@ export interface TimetableFacultyOption {
 
 /**
  * Look up a single faculty member (from any department) by their faculty ID.
- * Used by the HOD timetable to assign a faculty member from another department.
+ * Used by the HOD timetable to assign a faculty member from another department. HOD only.
  */
 export async function findFacultyByIdAction(
+  auth: Auth,
   facultyId: string
 ): Promise<{ success: true; faculty: TimetableFacultyOption } | { success: false; error: string }> {
-  const id = facultyId.trim();
+  const g = await requireHod(auth);
+  if (!g.ok) return { success: false, error: g.error };
+  const id = String(facultyId || '').trim();
   if (!id) return { success: false, error: 'Enter a faculty ID' };
 
   if (isSupabaseConfigured()) {

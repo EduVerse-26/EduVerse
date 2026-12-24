@@ -5,6 +5,8 @@ import { UserRole, User } from '@eduverse/types';
 import { sendHodCredentialsEmail, sendAccountDeletedEmail, getEmailTransportInfo, sendTestEmail, type SendEmailResult } from '../../../lib/email-service';
 import { mockUsers, mockDepartments, mockFaculty } from '@eduverse/api/src/mock-data';
 import { checkPhone } from '@eduverse/utils';
+import type { Auth } from '../../../lib/assessments-actions';
+import { admin } from '../../../lib/caller-guard';
 
 // Helper to generate a secure temporary password if none provided
 function generateTemporaryPassword(): string {
@@ -16,7 +18,8 @@ function generateTemporaryPassword(): string {
   return pass;
 }
 
-export async function createAdminUserAction(input: {
+/** Admin only. */
+export async function createAdminUserAction(auth: Auth, input: {
   name: string;
   email: string;
   role: UserRole;
@@ -24,6 +27,9 @@ export async function createAdminUserAction(input: {
   phone?: string;
   departmentId?: string;
 }) {
+  const denied = await admin(auth);
+  if (denied) return { success: false, error: denied };
+  if (!input?.name?.trim() || !input?.email?.trim()) return { success: false, error: 'Name and email are required.' };
   // Enforce that Admin can ONLY create HOD accounts
   if (input.role !== 'hod') {
     return { 
@@ -225,8 +231,11 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 /**
  * Permanently deletes a user from Supabase Auth & Database (or local fallback),
  * clears department HOD assignment if applicable, and sends account removal email to the user.
+ * Admin only.
  */
-export async function deleteAdminUserAction(userId: string) {
+export async function deleteAdminUserAction(auth: Auth, userId: string) {
+  const denied = await admin(auth);
+  if (denied) return { success: false, error: denied };
   if (!userId) {
     return { success: false, error: 'User ID is required' };
   }
@@ -363,16 +372,20 @@ export async function deleteAdminUserAction(userId: string) {
 }
 
 /**
- * Returns current email provider and status.
+ * Returns current email provider and status. Admin only.
  */
-export async function getEmailStatusAction() {
-  return getEmailTransportInfo();
+export async function getEmailStatusAction(auth: Auth) {
+  const denied = await admin(auth);
+  if (denied) return { success: false as const, error: denied };
+  return { success: true as const, ...getEmailTransportInfo() };
 }
 
 /**
- * Sends a test email to verify that emails reach original inboxes.
+ * Sends a test email to verify that emails reach original inboxes. Admin only.
  */
-export async function sendTestEmailAction(email: string): Promise<SendEmailResult> {
+export async function sendTestEmailAction(auth: Auth, email: string): Promise<SendEmailResult> {
+  const denied = await admin(auth);
+  if (denied) return { success: false, mode: 'development' as const, recipient: '', error: denied, statusMessage: denied };
   if (!email?.trim()) {
     return {
       success: false,

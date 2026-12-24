@@ -1,0 +1,409 @@
+{
+ "functions": 25,
+ "refusalChecks": 69,
+ "refusalOk": 69,
+ "notApplicable": [
+  "searchFacultyByEmailAction: any HOD may search all faculty, to allocate across departments (by design)",
+  "findFacultyByIdAction: any HOD may look up faculty of other departments for the timetable (by design)",
+  "getDepartmentSectionsAction: any signed-in staff may call it (by design)",
+  "isAiConfiguredAction: any signed-in staff may call it (by design)",
+  "generateQuizQuestionsAction: any signed-in staff may call it (by design)",
+  "generateCodingProblemsAction: any signed-in staff may call it (by design)"
+ ],
+ "fails": [],
+ "allow": 13,
+ "allowOk": 13,
+ "allowFail": [],
+ "rows": [
+  {
+   "fn": "createAdminUserAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "createAdminUserAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "createAdminUserAction",
+   "caller": "HOD of another department",
+   "ok": true
+  },
+  {
+   "fn": "deleteAdminUserAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "deleteAdminUserAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "deleteAdminUserAction",
+   "caller": "HOD of another department",
+   "ok": true
+  },
+  {
+   "fn": "getEmailStatusAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "getEmailStatusAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "getEmailStatusAction",
+   "caller": "HOD of another department",
+   "ok": true
+  },
+  {
+   "fn": "sendTestEmailAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "sendTestEmailAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "sendTestEmailAction",
+   "caller": "HOD of another department",
+   "ok": true
+  },
+  {
+   "fn": "addStudentAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "addStudentAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "addStudentAction",
+   "caller": "HOD of another department",
+   "ok": true,
+   "note": "created in its own department; the dept-1 in the input is ignored"
+  },
+  {
+   "fn": "addBulkStudentAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "addBulkStudentAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "addBulkStudentAction",
+   "caller": "HOD of another department",
+   "ok": true,
+   "note": "created in its own department"
+  },
+  {
+   "fn": "getStudentsAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "getStudentsAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "getStudentsAction",
+   "caller": "HOD of another department",
+   "ok": true,
+   "note": "gets only its own department, never dept-1"
+  },
+  {
+   "fn": "deleteStudentAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "deleteStudentAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "deleteStudentAction",
+   "caller": "HOD of another department",
+   "ok": true
+  },
+  {
+   "fn": "editStudentAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "editStudentAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "editStudentAction",
+   "caller": "HOD of another department",
+   "ok": true
+  },
+  {
+   "fn": "addFacultyAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "addFacultyAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "addFacultyAction",
+   "caller": "HOD of another department",
+   "ok": true,
+   "note": "created in its own department; the dept-1 in the input is ignored"
+  },
+  {
+   "fn": "addBulkFacultyAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "addBulkFacultyAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "addBulkFacultyAction",
+   "caller": "HOD of another department",
+   "ok": true,
+   "note": "created in its own department"
+  },
+  {
+   "fn": "getFacultyAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "getFacultyAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "getFacultyAction",
+   "caller": "HOD of another department",
+   "ok": true,
+   "note": "gets only its own department, never dept-1"
+  },
+  {
+   "fn": "deleteFacultyAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "deleteFacultyAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "deleteFacultyAction",
+   "caller": "HOD of another department",
+   "ok": true
+  },
+  {
+   "fn": "editFacultyAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "editFacultyAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "editFacultyAction",
+   "caller": "HOD of another department",
+   "ok": true
+  },
+  {
+   "fn": "getHodCoursesAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "getHodCoursesAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "getHodCoursesAction",
+   "caller": "HOD of another department",
+   "ok": true,
+   "note": "gets only its own department, never dept-1"
+  },
+  {
+   "fn": "getCourseAllocationsAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "getCourseAllocationsAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "getCourseAllocationsAction",
+   "caller": "HOD of another department",
+   "ok": true,
+   "note": "gets only its own department, never dept-1"
+  },
+  {
+   "fn": "createCourseAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "createCourseAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "createCourseAction",
+   "caller": "HOD of another department",
+   "ok": true,
+   "note": "not created in dept-1 (in-memory mode cannot create courses at all, so this only shows it was not created)"
+  },
+  {
+   "fn": "allocateFacultyAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "allocateFacultyAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "allocateFacultyAction",
+   "caller": "HOD of another department",
+   "ok": true
+  },
+  {
+   "fn": "removeAllocationAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "removeAllocationAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "removeAllocationAction",
+   "caller": "HOD of another department",
+   "ok": true
+  },
+  {
+   "fn": "searchFacultyByEmailAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "searchFacultyByEmailAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "searchFacultyByEmailAction",
+   "caller": "HOD of another department",
+   "ok": null,
+   "note": "any HOD may search all faculty, to allocate across departments (by design)"
+  },
+  {
+   "fn": "findFacultyByIdAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "findFacultyByIdAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "findFacultyByIdAction",
+   "caller": "HOD of another department",
+   "ok": null,
+   "note": "any HOD may look up faculty of other departments for the timetable (by design)"
+  },
+  {
+   "fn": "getDepartmentSectionsAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "getDepartmentSectionsAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "getDepartmentSectionsAction",
+   "caller": "HOD of another department",
+   "ok": null,
+   "note": "any signed-in staff may call it (by design)"
+  },
+  {
+   "fn": "isAiConfiguredAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "isAiConfiguredAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "isAiConfiguredAction",
+   "caller": "HOD of another department",
+   "ok": null,
+   "note": "any signed-in staff may call it (by design)"
+  },
+  {
+   "fn": "generateQuizQuestionsAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "generateQuizQuestionsAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "generateQuizQuestionsAction",
+   "caller": "HOD of another department",
+   "ok": null,
+   "note": "any signed-in staff may call it (by design)"
+  },
+  {
+   "fn": "generateCodingProblemsAction",
+   "caller": "no login",
+   "ok": true
+  },
+  {
+   "fn": "generateCodingProblemsAction",
+   "caller": "student",
+   "ok": true
+  },
+  {
+   "fn": "generateCodingProblemsAction",
+   "caller": "HOD of another department",
+   "ok": null,
+   "note": "any signed-in staff may call it (by design)"
+  }
+ ]
+}

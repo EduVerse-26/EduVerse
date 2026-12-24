@@ -6,20 +6,32 @@ import { checkPhone } from '@eduverse/utils';
 
 // Mock array fallback
 import { mockFaculty, mockUsers, mockDepartments } from '@eduverse/api/src/mock-data';
+import type { Auth } from '../../../lib/assessments-actions';
+import { requireHod, personInDepartment, reusableAccountError, NOT_IN_DEPARTMENT } from '../../../lib/caller-guard';
 
 function generatePassword() {
   return 'Fac@' + Math.random().toString(36).substring(2, 7).toUpperCase() + '!';
 }
 
-export async function addFacultyAction(input: {
+interface NewFaculty {
   name: string;
   email: string;
   phone: string;
-  departmentId: string;
+  departmentId?: string; // ignored: the HOD's own department is always used
   designation: string;
   specialization: string;
   joiningDate: string;
-}) {
+}
+
+/** HOD only. The faculty member is created in the calling HOD's department. */
+export async function addFacultyAction(auth: Auth, input: NewFaculty) {
+  const g = await requireHod(auth);
+  if (!g.ok) return { success: false, error: g.error };
+  return createFaculty({ ...input, departmentId: g.viewer.departmentId! });
+}
+
+async function createFaculty(input: NewFaculty & { departmentId: string }) {
+  if (!input?.name?.trim() || !input?.email?.trim()) return { success: false, error: 'Name and email are required.' };
   const phoneCheck = checkPhone(input.phone);
   if (!phoneCheck.ok) return { success: false, error: phoneCheck.error };
   input = { ...input, phone: phoneCheck.phone };
@@ -51,6 +63,8 @@ export async function addFacultyAction(input: {
         // If user already existed, their password in Supabase Auth wasn't updated!
         // We must update it to the new temporary password we are about to email them.
         if (userId) {
+          const conflict = await reusableAccountError(supabase, userId, 'faculty', input.departmentId);
+          if (conflict) return { success: false, error: conflict };
           await supabase.auth.admin.updateUserById(userId, { password, email_confirm: true });
         }
     } else if (authErr) {
@@ -123,14 +137,19 @@ export async function addFacultyAction(input: {
   return { success: true, password, emailResult };
 }
 
-export async function addBulkFacultyAction(facultyList: any[], departmentId: string) {
+/** HOD only. Every faculty member is created in the calling HOD's department. */
+export async function addBulkFacultyAction(auth: Auth, facultyList: any[]) {
+  const g = await requireHod(auth);
+  if (!g.ok) return { success: false, error: g.error, successCount: 0, emailSentCount: 0, errors: [g.error], emailWarnings: [] as string[] };
+  const departmentId = g.viewer.departmentId!;
+  if (!Array.isArray(facultyList)) facultyList = [];
   let successCount = 0;
   let emailSentCount = 0;
   let errors: string[] = [];
   let emailWarnings: string[] = [];
   
   for (const faculty of facultyList) {
-    const res = await addFacultyAction({
+    const res = await createFaculty({
       name: faculty.Name || faculty.name,
       email: faculty.Email || faculty.email,
       phone: faculty.Phone?.toString() || faculty.phone?.toString() || '',
@@ -155,7 +174,11 @@ export async function addBulkFacultyAction(facultyList: any[], departmentId: str
   return { success: true, successCount, emailSentCount, errors, emailWarnings };
 }
 
-export async function getFacultyAction(departmentId: string) {
+/** HOD only: the faculty (and HOD) of the calling HOD's department. */
+export async function getFacultyAction(auth: Auth) {
+  const g = await requireHod(auth);
+  if (!g.ok) return [];
+  const departmentId = g.viewer.departmentId!;
   if (isSupabaseConfigured()) {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(departmentId);
     if (!isUuid) return []; // Safely return empty if it's a mock ID like "dept-1"
@@ -186,12 +209,16 @@ export async function getFacultyAction(departmentId: string) {
     }
   }
   
-  return mockFaculty.filter(f => !departmentId || f.departmentId === departmentId);
+  return mockFaculty.filter(f => f.departmentId === departmentId);
 }
 
 
-export async function deleteFacultyAction(userId: string) {
+/** HOD only, and only for a faculty member of the HOD's own department. */
+export async function deleteFacultyAction(auth: Auth, userId: string) {
+  const g = await requireHod(auth);
+  if (!g.ok) return { success: false, error: g.error };
   if (!userId) return { success: false, error: 'User ID is required' };
+  if (!(await personInDepartment(userId, 'faculty', g.viewer.departmentId!))) return { success: false, error: NOT_IN_DEPARTMENT };
   
   if (isSupabaseConfigured()) {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId);
@@ -222,13 +249,18 @@ export async function deleteFacultyAction(userId: string) {
 }
 
 
-export async function editFacultyAction(input: {
+/** HOD only, and only for a faculty member (or the HOD) of the HOD's own department. */
+export async function editFacultyAction(auth: Auth, input: {
   userId: string;
   name: string;
   phone: string;
   designation: string;
   specialization: string;
 }) {
+  const g = await requireHod(auth);
+  if (!g.ok) return { success: false, error: g.error };
+  if (!input?.userId) return { success: false, error: 'User ID is required' };
+  if (!(await personInDepartment(input.userId, 'faculty', g.viewer.departmentId!))) return { success: false, error: NOT_IN_DEPARTMENT };
   const phoneCheck = checkPhone(input.phone);
   if (!phoneCheck.ok) return { success: false, error: phoneCheck.error };
   input = { ...input, phone: phoneCheck.phone };
@@ -240,7 +272,7 @@ export async function editFacultyAction(input: {
       phone: input.phone,
       designation: input.designation,
       specialization: input.specialization,
-    }).eq('id', input.userId);
+    }).eq('id', input.userId).in('role', ['faculty', 'hod']).eq('department_id', g.viewer.departmentId!);
     
     if (error) return { success: false, error: error.message };
     return { success: true };

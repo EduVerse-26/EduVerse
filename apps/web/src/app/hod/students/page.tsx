@@ -13,11 +13,13 @@ import { getInitials, phoneInputValue, PHONE_DIGITS } from '@eduverse/utils';
 import { GraduationCap, Search, Mail, Phone, Upload, UserPlus, Trash2, Edit2, ChevronLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth-context';
+import { useServerAuth } from '@/lib/use-server-auth';
 import * as XLSX from 'xlsx';
 import { getStudentsAction, addStudentAction, addBulkStudentAction, deleteStudentAction, editStudentAction } from './actions';
 
 export default function HodStudentsPage() {
   const { user } = useAuth();
+  const { auth, ready } = useServerAuth();
   const departmentId = user?.departmentId || '';
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -35,12 +37,12 @@ export default function HodStudentsPage() {
 
   const { data: allStudents, isLoading } = useQuery({
     queryKey: ['students', departmentId],
-    queryFn: () => getStudentsAction(departmentId),
-    enabled: !!departmentId
+    queryFn: () => getStudentsAction(auth),
+    enabled: !!departmentId && ready
   });
 
   const addMutation = useMutation({
-    mutationFn: () => addStudentAction({ ...newStudent, departmentId, academicYear: selectedYear || 1 }),
+    mutationFn: () => addStudentAction(auth, { ...newStudent, departmentId, academicYear: selectedYear || 1 }),
     onSuccess: (res) => {
       if (res.success) {
         if (res.emailResult?.success && res.emailResult?.mode !== 'development') {
@@ -63,7 +65,7 @@ export default function HodStudentsPage() {
   });
 
   const editMutation = useMutation({
-    mutationFn: () => editStudentAction({
+    mutationFn: () => editStudentAction(auth, {
       userId: editingStudent.userId || editingStudent.id,
       name: editingStudent.name,
       phone: editingStudent.phone,
@@ -137,7 +139,7 @@ export default function HodStudentsPage() {
           'Academic Year': d['Academic Year'] || d.Year || d.year || selectedYear || 1
         }));
         
-        const res = await addBulkStudentAction(mappedData, departmentId);
+        const res = await addBulkStudentAction(auth, mappedData);
         toast.dismiss();
         
         if (res.success) {
@@ -394,7 +396,7 @@ export default function HodStudentsPage() {
             <Button variant="destructive" type="button" onClick={async () => {
               if (confirm('Are you sure you want to delete this student? This action cannot be undone.')) {
                 toast.loading('Deleting student...');
-                const res = await deleteStudentAction(editingStudent.userId || editingStudent.id);
+                const res = await deleteStudentAction(auth, editingStudent.userId || editingStudent.id);
                 toast.dismiss();
                 if (res.success) {
                   toast.success('Student deleted successfully');

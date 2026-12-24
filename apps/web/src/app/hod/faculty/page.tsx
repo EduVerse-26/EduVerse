@@ -13,6 +13,7 @@ import { UserCog, Search, Mail, Phone, BookOpen, UserPlus, Upload, Download, Fil
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { getInitials, phoneInputValue, PHONE_DIGITS } from '@eduverse/utils';
 import { useAuth } from '@/lib/auth-context';
+import { useServerAuth } from '@/lib/use-server-auth';
 import { getFacultyAction, addFacultyAction, addBulkFacultyAction, deleteFacultyAction, editFacultyAction } from './actions';
 import { Trash2, Edit2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -29,13 +30,14 @@ export default function HodFacultyPage() {
   const [editingFaculty, setEditingFaculty] = useState<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { user } = useAuth();
+  const { auth, ready } = useServerAuth();
   const queryClient = useQueryClient();
   
   const departmentId = user?.departmentId || (user?.role === 'admin' ? '' : 'dept-1');
 
   const { data: faculty, isLoading } = useQuery({
     queryKey: ['faculty', departmentId],
-    queryFn: () => getFacultyAction(departmentId),
+    queryFn: () => getFacultyAction(auth),
   });
 
   const [newFaculty, setNewFaculty] = useState({
@@ -49,7 +51,7 @@ export default function HodFacultyPage() {
 
   const addMutation = useMutation({
     mutationFn: async () => {
-      const res = await addFacultyAction({ ...newFaculty, departmentId });
+      const res = await addFacultyAction(auth, { ...newFaculty, departmentId });
       if (!res.success) throw new Error(res.error);
       return res;
     },
@@ -76,7 +78,7 @@ export default function HodFacultyPage() {
   
   const editMutation = useMutation({
     mutationFn: async () => {
-      const res = await editFacultyAction({
+      const res = await editFacultyAction(auth, {
         userId: editingFaculty.userId || editingFaculty.id,
         name: editingFaculty.name,
         phone: editingFaculty.phone,
@@ -118,7 +120,7 @@ export default function HodFacultyPage() {
         toast.loading('Uploading faculty data...');
         // Ensure the array contains strictly plain objects to satisfy Next.js Server Actions
         const plainData = JSON.parse(JSON.stringify(data));
-        const res = await addBulkFacultyAction(plainData, departmentId);
+        const res = await addBulkFacultyAction(auth, plainData);
         toast.dismiss();
         
         if (res.success) {
@@ -353,7 +355,7 @@ export default function HodFacultyPage() {
             <Button variant="destructive" type="button" onClick={async () => {
               if (confirm('Are you sure you want to delete this faculty member? This action cannot be undone.')) {
                 toast.loading('Deleting faculty...');
-                const res = await deleteFacultyAction(editingFaculty.userId || editingFaculty.id);
+                const res = await deleteFacultyAction(auth, editingFaculty.userId || editingFaculty.id);
                 toast.dismiss();
                 if (res.success) {
                   toast.success('Faculty deleted successfully');

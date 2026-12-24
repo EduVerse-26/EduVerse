@@ -48,8 +48,8 @@ export function MeetingDialog({ open, onOpenChange, editing }: { open: boolean; 
   const form = formResult?.success ? formResult.data : null;
   const { data: sectionsByYear } = useQuery({
     queryKey: ['departmentSections', user?.departmentId],
-    queryFn: () => getDepartmentSectionsAction(user?.departmentId),
-    enabled: open,
+    queryFn: () => getDepartmentSectionsAction(auth, user?.departmentId),
+    enabled: open && ready,
     staleTime: 5 * 60_000,
   });
 

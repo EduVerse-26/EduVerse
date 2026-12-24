@@ -1,15 +1,22 @@
 'use server';
 
 import { createAdminClient, isSupabaseConfigured } from '@eduverse/api';
+import type { Auth } from './assessments-actions';
+import { requireStaff } from './caller-guard';
 
 const DEFAULT_SECTIONS = ['A', 'B', 'C'];
 
 /**
  * Sections that exist for each year (1-4) in a department, based on student profiles.
  * Falls back to A/B/C for years with no students yet.
+ * Signed-in staff only. HODs and faculty always get their own department; only an admin may
+ * name another department. Anyone else gets empty lists.
  */
-export async function getDepartmentSectionsAction(departmentId?: string): Promise<Record<number, string[]>> {
+export async function getDepartmentSectionsAction(auth: Auth, departmentId?: string): Promise<Record<number, string[]>> {
   const result: Record<number, string[]> = { 1: [], 2: [], 3: [], 4: [] };
+  const g = await requireStaff(auth);
+  if (!g.ok) return result;
+  departmentId = g.viewer.role === 'admin' ? departmentId : g.viewer.departmentId;
 
   if (isSupabaseConfigured() && departmentId) {
     const supabase = createAdminClient();

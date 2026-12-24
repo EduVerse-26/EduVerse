@@ -29,6 +29,7 @@ import {
 import { toast } from 'sonner';
 import { uploadResourceFile } from '@eduverse/api';
 import { useAuth } from '@/lib/auth-context';
+import { useServerAuth } from '@/lib/use-server-auth';
 import { useQuery } from '@tanstack/react-query';
 import { getDepartmentSectionsAction } from '@/lib/resource-audience-actions';
 import type { ResourceType } from '@eduverse/types';
@@ -64,6 +65,7 @@ export function UploadResourceDialog({
   onSuccess,
 }: UploadResourceDialogProps) {
   const { user } = useAuth();
+  const { auth, ready } = useServerAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [title, setTitle] = useState('');
@@ -78,8 +80,8 @@ export function UploadResourceDialog({
 
   const { data: sectionsByYear } = useQuery({
     queryKey: ['departmentSections', user?.departmentId],
-    queryFn: () => getDepartmentSectionsAction(user?.departmentId),
-    enabled: open,
+    queryFn: () => getDepartmentSectionsAction(auth, user?.departmentId),
+    enabled: open && ready,
   });
   const yearSections = sectionsByYear?.[academicYear] || ['A', 'B', 'C'];
 

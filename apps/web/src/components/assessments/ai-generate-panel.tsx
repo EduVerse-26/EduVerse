@@ -13,6 +13,7 @@ import {
   generateQuizQuestionsAction, generateCodingProblemsAction, isAiConfiguredAction, type Difficulty,
 } from '@/lib/ai-generator';
 import { textareaCls } from './shared';
+import { useServerAuth } from '@/lib/use-server-auth';
 
 const QUESTION_TYPES: { value: QuestionType; label: string }[] = [
   { value: 'mcq', label: 'Multiple Choice' },
@@ -43,20 +44,22 @@ export function AiGeneratePanel(props: Props) {
   const [points, setPoints] = useState(isQuiz ? 1 : 20);
   const [notes, setNotes] = useState('');
 
+  const { auth, ready } = useServerAuth();
   const { data: configured } = useQuery({
     queryKey: ['aiConfigured'],
-    queryFn: () => isAiConfiguredAction(),
+    queryFn: () => isAiConfiguredAction(auth),
+    enabled: ready,
     staleTime: Infinity,
   });
 
   const mutation = useMutation({
     mutationFn: async () => {
       if (props.mode === 'quiz') {
-        const res = await generateQuizQuestionsAction({ topic, courseName: props.courseName, count, difficulty, types, pointsPerQuestion: points, notes });
+        const res = await generateQuizQuestionsAction(auth, { topic, courseName: props.courseName, count, difficulty, types, pointsPerQuestion: points, notes });
         if (res.success) props.onGenerated(res.data);
         return res.success ? { ok: true as const, n: res.data.questions.length } : { ok: false as const, error: res.error };
       }
-      const res = await generateCodingProblemsAction({ topic, courseName: props.courseName, count, difficulty, languages: props.languages, pointsPerProblem: points, notes });
+      const res = await generateCodingProblemsAction(auth, { topic, courseName: props.courseName, count, difficulty, languages: props.languages, pointsPerProblem: points, notes });
       if (res.success) props.onGenerated(res.data);
       return res.success ? { ok: true as const, n: res.data.problems.length } : { ok: false as const, error: res.error };
     },

@@ -14,6 +14,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod/v4';
 import type { QuizQuestion, QuestionType, CodingProblem, ProgrammingLanguage } from '@eduverse/types';
+import type { Auth } from './assessments-actions';
+import { requireStaff } from './caller-guard';
 
 const MODEL = 'claude-opus-5-5';
 
@@ -244,7 +246,9 @@ async function generateStructured<T>(
   }
 }
 
-export async function isAiConfiguredAction(): Promise<boolean> {
+/** Signed-in staff only; anyone else is told AI is not available. */
+export async function isAiConfiguredAction(auth: Auth): Promise<boolean> {
+  if (!(await requireStaff(auth)).ok) return false;
   return !!activeProvider() || !!process.env.ANTHROPIC_API_KEY;
 }
 
@@ -280,10 +284,14 @@ export interface GenerateQuizInput {
   notes?: string;
 }
 
+/** Signed-in staff only. */
 export async function generateQuizQuestionsAction(
+  auth: Auth,
   input: GenerateQuizInput,
 ): Promise<Result<{ suggestedTitle: string; questions: QuizQuestion[] }>> {
-  const topic = input.topic.trim();
+  const g = await requireStaff(auth);
+  if (!g.ok) return { success: false, error: g.error };
+  const topic = String(input?.topic || '').trim();
   if (!topic) return { success: false, error: 'Enter a topic' };
   const count = clampInt(input.count, 1, 30);
   const types = input.types.length ? input.types : (['mcq'] as QuestionType[]);
@@ -370,10 +378,14 @@ export interface GenerateCodingInput {
   notes?: string;
 }
 
+/** Signed-in staff only. */
 export async function generateCodingProblemsAction(
+  auth: Auth,
   input: GenerateCodingInput,
 ): Promise<Result<{ suggestedTitle: string; problems: CodingProblem[] }>> {
-  const topic = input.topic.trim();
+  const g = await requireStaff(auth);
+  if (!g.ok) return { success: false, error: g.error };
+  const topic = String(input?.topic || '').trim();
   if (!topic) return { success: false, error: 'Enter a topic' };
   const count = clampInt(input.count, 1, 5);
   const totalPoints = clampInt(input.pointsPerProblem ?? 20, 1, 1000);

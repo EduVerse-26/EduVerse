@@ -1,0 +1,84 @@
+{
+ "faults": {
+  "answer not among the options": {
+   "removed": 100,
+   "kept": 0,
+   "healthyLost": 0
+  },
+  "options collapse to one": {
+   "removed": 100,
+   "kept": 0,
+   "healthyLost": 0
+  },
+  "unknown question type": {
+   "removed": 100,
+   "kept": 0,
+   "healthyLost": 0
+  },
+  "type not requested": {
+   "removed": 100,
+   "kept": 0,
+   "healthyLost": 0
+  },
+  "blank question text": {
+   "removed": 100,
+   "kept": 0,
+   "healthyLost": 0
+  },
+  "true/false answered with Yes": {
+   "removed": 100,
+   "kept": 0,
+   "healthyLost": 0
+  },
+  "answer differs in case only": {
+   "removed": 0,
+   "kept": 100,
+   "healthyLost": 0
+  },
+  "only three options": {
+   "removed": 0,
+   "kept": 100,
+   "healthyLost": 0
+  },
+  "wrong option marked correct": {
+   "removed": 0,
+   "kept": 100,
+   "healthyLost": 0
+  }
+ },
+ "fenced": {
+  "ok": true,
+  "calls": 1
+ },
+ "badThenGood": {
+  "ok": true,
+  "calls": 2
+ },
+ "badTwiceThenGood": {
+  "ok": true,
+  "calls": 3
+ },
+ "missingField": {
+  "ok": true,
+  "calls": 2
+ },
+ "alwaysBad": {
+  "ok": false,
+  "calls": 3,
+  "err": "Groq couldn't produce valid output after 3 tries. Try fewer items or a more specific topic."
+ },
+ "coding": {
+  "hidden": 3,
+  "points": [
+   7,
+   7,
+   6
+  ],
+  "time": 10,
+  "mem": 1024
+ },
+ "noHidden": {
+  "success": false,
+  "error": "The AI did not return usable problems. Try again or adjust the topic."
+ }
+}

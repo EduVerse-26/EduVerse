@@ -10,11 +10,13 @@ import { Label } from '@/components/ui/label';
 import { BookOpen, UserCircle, Plus, Search, Trash2, ChevronLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth-context';
+import { useServerAuth } from '@/lib/use-server-auth';
 import { getHodCoursesAction, getCourseAllocationsAction, createCourseAction, allocateFacultyAction, removeAllocationAction, searchFacultyByEmailAction } from './actions';
 import { getFacultyAction } from '../faculty/actions';
 
 export default function CoursesPage() {
   const { user } = useAuth();
+  const { auth, ready } = useServerAuth();
   const departmentId = user?.departmentId || '';
   const queryClient = useQueryClient();
 
@@ -37,24 +39,24 @@ export default function CoursesPage() {
 
   const { data: courses, isLoading: coursesLoading } = useQuery({ 
     queryKey: ['hodCourses', departmentId], 
-    queryFn: () => getHodCoursesAction(departmentId),
-    enabled: !!departmentId
+    queryFn: () => getHodCoursesAction(auth),
+    enabled: !!departmentId && ready
   });
 
   const { data: allocations, isLoading: allocLoading } = useQuery({ 
     queryKey: ['hodAllocations', departmentId], 
-    queryFn: () => getCourseAllocationsAction(departmentId),
-    enabled: !!departmentId
+    queryFn: () => getCourseAllocationsAction(auth),
+    enabled: !!departmentId && ready
   });
 
   const { data: sameDeptFaculty } = useQuery({ 
     queryKey: ['faculty', departmentId], 
-    queryFn: () => getFacultyAction(departmentId),
-    enabled: !!departmentId && isManageOpen && facultySource === 'same'
+    queryFn: () => getFacultyAction(auth),
+    enabled: !!departmentId && ready && isManageOpen && facultySource === 'same'
   });
 
   const addCourseMutation = useMutation({
-    mutationFn: () => createCourseAction({ ...newCourse, departmentId }),
+    mutationFn: () => createCourseAction(auth, { ...newCourse, departmentId }),
     onSuccess: (res) => {
       if (res.success) {
         toast.success('Course created successfully');
@@ -68,7 +70,7 @@ export default function CoursesPage() {
   });
 
   const searchFacultyMutation = useMutation({
-    mutationFn: () => searchFacultyByEmailAction(searchEmail),
+    mutationFn: () => searchFacultyByEmailAction(auth, searchEmail),
     onSuccess: (res) => {
       if (res.success) {
         setSearchedFaculty(res.faculty);
@@ -86,7 +88,7 @@ export default function CoursesPage() {
       if (fIds.length === 0) throw new Error('No faculty selected');
       
       const promises = fIds.map(fId => 
-        allocateFacultyAction({
+        allocateFacultyAction(auth, {
           courseId: selectedCourse.id,
           facultyId: fId,
           section: allocationDetails.section,
@@ -112,7 +114,7 @@ export default function CoursesPage() {
   });
 
   const removeAllocationMutation = useMutation({
-    mutationFn: (allocId: string) => removeAllocationAction(allocId),
+    mutationFn: (allocId: string) => removeAllocationAction(auth, allocId),
     onSuccess: (res) => {
       if (res.success) {
         toast.success('Allocation removed');

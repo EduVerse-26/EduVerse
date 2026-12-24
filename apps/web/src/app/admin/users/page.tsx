@@ -48,13 +48,14 @@ export default function UsersPage() {
   const [isSendingTestEmail, setIsSendingTestEmail] = useState(false);
   const [testEmailResult, setTestEmailResult] = useState<any | null>(null);
 
-  const { data: emailStatus, refetch: refetchEmailStatus } = useQuery({
-    queryKey: ['adminEmailStatus'],
-    queryFn: () => getEmailStatusAction(),
-  });
-
   const { logout } = useAuth();
   const { auth, ready } = useServerAuth();
+  const { data: emailStatusResult, refetch: refetchEmailStatus } = useQuery({
+    queryKey: ['adminEmailStatus'],
+    queryFn: () => getEmailStatusAction(auth),
+    enabled: ready,
+  });
+  const emailStatus = emailStatusResult?.success ? emailStatusResult : undefined;
   const { data: users, isLoading, isError: isUsersError, error: usersError } = useQuery({
     queryKey: ['adminAllUsers'],
     queryFn: async () => unwrap(await listUsersAction(auth)),
@@ -78,7 +79,7 @@ export default function UsersPage() {
 
   const createHodMutation = useMutation({
     mutationFn: async (hodData: typeof newHod) => {
-      const res = await createAdminUserAction({
+      const res = await createAdminUserAction(auth, {
         name: hodData.name,
         email: hodData.email,
         phone: hodData.phone,
@@ -121,7 +122,7 @@ export default function UsersPage() {
 
   const deleteUserMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await deleteAdminUserAction(id);
+      const res = await deleteAdminUserAction(auth, id);
       if (!res.success) throw new Error(res.error);
       return res;
     },
@@ -155,7 +156,7 @@ export default function UsersPage() {
     setIsSendingTestEmail(true);
     setTestEmailResult(null);
     try {
-      const res = await sendTestEmailAction(testEmailAddress);
+      const res = await sendTestEmailAction(auth, testEmailAddress);
       setTestEmailResult(res);
       if (res.success) {
         if (res.mode === 'development') {

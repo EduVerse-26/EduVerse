@@ -9,20 +9,12 @@
 import { createAdminClient, isSupabaseConfigured } from '@eduverse/api';
 import { mockDepartments, mockUsers } from '@eduverse/api/src/mock-data';
 import type { Department, User } from '@eduverse/types';
-import { getViewer } from './server-viewer';
+import { admin } from './caller-guard';
 import type { Auth } from './assessments-actions';
 
 type Result<T> = { success: true; data: T } | { success: false; error: string };
-const NOT_SIGNED_IN = 'Your session has expired. Please log in again.';
-const ADMIN_ONLY = 'Only admins can do this.';
 
 function db() { return isSupabaseConfigured() ? createAdminClient() : null; }
-
-async function admin(auth: Auth): Promise<string | null> {
-  const v = await getViewer(auth.token, auth.local);
-  if (!v) return NOT_SIGNED_IN;
-  return v.role === 'admin' ? null : ADMIN_ONLY;
-}
 
 export interface AdminSettings { id?: string; institution_name: string; academic_year: string; contact_email: string; contact_phone: string; address: string }
 

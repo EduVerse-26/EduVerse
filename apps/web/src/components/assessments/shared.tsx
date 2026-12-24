@@ -8,6 +8,7 @@ import type { TeachingOption } from '@/lib/assessments-actions';
 import { useQuery } from '@tanstack/react-query';
 import { Users } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
+import { useServerAuth } from '@/lib/use-server-auth';
 import { getDepartmentSectionsAction } from '@/lib/resource-audience-actions';
 import { audienceLabel, YEAR_LABELS } from '@/lib/resource-audience';
 
@@ -69,9 +70,11 @@ export function CourseAudienceFields({
   onChange: (patch: Partial<CourseAudienceValue>) => void;
 }) {
   const { user } = useAuth();
+  const { auth, ready } = useServerAuth();
   const { data: sectionsByYear } = useQuery({
     queryKey: ['departmentSections', user?.departmentId],
-    queryFn: () => getDepartmentSectionsAction(user?.departmentId),
+    queryFn: () => getDepartmentSectionsAction(auth, user?.departmentId),
+    enabled: ready,
     staleTime: 5 * 60_000,
   });
 

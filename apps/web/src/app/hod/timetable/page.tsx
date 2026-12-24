@@ -160,6 +160,7 @@ function SlotDialog({
   onDelete,
   isEditing,
 }: SlotDialogProps) {
+  const { auth } = useServerAuth();
   const [formData, setFormData] = useState({
     courseId: slot?.courseId || '',
     facultyId: slot?.facultyId || '',
@@ -236,7 +237,7 @@ function SlotDialog({
     setIsLookingUp(true);
     setLookupError(null);
     try {
-      const res = await findFacultyByIdAction(facultyIdQuery);
+      const res = await findFacultyByIdAction(auth, facultyIdQuery);
       if (res.success) {
         setExternalFaculty({ id: res.faculty.id, name: res.faculty.name, departmentName: res.faculty.departmentName });
         setFormData(p => ({ ...p, facultyId: res.faculty.id }));
@@ -1262,8 +1263,8 @@ export default function TimetablePage() {
   // Sections come from the students actually enrolled in each year of this department
   const { data: deptSections } = useQuery({
     queryKey: ['deptSections', departmentId],
-    queryFn: () => getDepartmentSectionsAction(departmentId),
-    enabled: !!departmentId,
+    queryFn: () => getDepartmentSectionsAction(auth),
+    enabled: !!departmentId && ready,
   });
   // A year in the shared group without its own saved timings uses the group's saved timings
   const yearConfigs = useMemo(() => YEAR_CONFIGS.map(base => {
@@ -1294,19 +1295,19 @@ export default function TimetablePage() {
   // All data below is scoped to the HOD's own department
   const { data: courses } = useQuery({
     queryKey: ['hodCourses', departmentId],
-    queryFn: () => getHodCoursesAction(departmentId),
+    queryFn: () => getHodCoursesAction(auth),
     enabled: !!departmentId,
   });
 
   const { data: allocations } = useQuery({
     queryKey: ['hodAllocations', departmentId],
-    queryFn: () => getCourseAllocationsAction(departmentId) as Promise<CourseAllocation[]>,
+    queryFn: () => getCourseAllocationsAction(auth) as Promise<CourseAllocation[]>,
     enabled: !!departmentId,
   });
 
   const { data: deptFaculty } = useQuery({
     queryKey: ['faculty', departmentId],
-    queryFn: () => getFacultyAction(departmentId),
+    queryFn: () => getFacultyAction(auth),
     enabled: !!departmentId,
   });
 

@@ -1,0 +1,5 @@
+import * as X from '../src/lib/exam-session-actions'; import * as A from '../src/lib/assessments-actions';
+const RD=Date; let off=0; class FD extends RD { constructor(...a:any[]){ if(a.length) super(...(a as [any])); else super(RD.now()+off);} static now(){return RD.now()+off;} } (globalThis as any).Date=FD;
+(async()=>{const F={token:'',local:{id:'usr-fac-1',role:'faculty',departmentId:'dept-1',name:'f'}} as any,S={token:'',local:{id:'usr-stu-1',role:'student',departmentId:'dept-1',name:'s'}} as any; const iso=(m:number)=>new RD(RD.now()+m*60e3).toISOString();
+const q:any=await A.saveQuizAction(F,{title:'Q',courseId:'c',courseName:'',courseCode:'',duration:10,startTime:iso(-1),endTime:iso(120),questions:[{id:'q1',type:'mcq',text:'',options:['a','b'],correctAnswer:'a',points:1}],totalPoints:0,batch:'',section:'',isPublished:true,attemptsCount:0,academicYear:2,sections:['A']} as any);
+await X.startExamSessionAction(S,'quiz',q.data.id); off=90*60e3; const r:any=await A.submitQuizAttemptAction(S,{quizId:q.data.id,answers:{q1:'a'}}); console.log('10-min quiz submitted 90 min after start:',r.success,r.error); process.exit(0);})();

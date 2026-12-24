@@ -68,3 +68,8 @@ export function deleteLocalAccount(idOrEmail: string): boolean {
   }
   return false;
 }
+
+export function findLocalAccountById(id: string): LocalAccount | undefined {
+  for (const account of localAccountsMap.values()) if (account.id === id) return account;
+  return undefined;
+}

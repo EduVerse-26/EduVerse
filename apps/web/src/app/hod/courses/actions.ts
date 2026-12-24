@@ -2,9 +2,14 @@
 
 import { createAdminClient, isSupabaseConfigured } from '@eduverse/api';
 import { mockCourses, mockCourseAllocations } from '@eduverse/api/src/mock-data';
+import type { Auth } from '../../../lib/assessments-actions';
+import { requireHod, courseInDepartment, allocationInDepartment, isFacultyMember, NOT_IN_DEPARTMENT } from '../../../lib/caller-guard';
 
-export async function getHodCoursesAction(departmentId: string) {
-  if (!departmentId) return [];
+/** HOD only: the courses of the calling HOD's department. */
+export async function getHodCoursesAction(auth: Auth) {
+  const g = await requireHod(auth);
+  if (!g.ok) return [];
+  const departmentId = g.viewer.departmentId!;
   if (isSupabaseConfigured()) {
     const supabase = createAdminClient();
     const { data, error } = await supabase
@@ -17,8 +22,11 @@ export async function getHodCoursesAction(departmentId: string) {
   return mockCourses.filter(c => c.departmentId === departmentId);
 }
 
-export async function getCourseAllocationsAction(departmentId: string) {
-  if (!departmentId) return [];
+/** HOD only: the course allocations of the calling HOD's department. */
+export async function getCourseAllocationsAction(auth: Auth) {
+  const g = await requireHod(auth);
+  if (!g.ok) return [];
+  const departmentId = g.viewer.departmentId!;
   if (isSupabaseConfigured()) {
     const supabase = createAdminClient();
     // Join with profiles to get faculty name, and courses to filter by department
@@ -49,11 +57,15 @@ export async function getCourseAllocationsAction(departmentId: string) {
   return mockCourseAllocations.filter(a => mockCourses.find(c => c.id === a.courseId)?.departmentId === departmentId);
 }
 
-export async function createCourseAction(input: { departmentId: string; name: string; code: string; credits: number; description: string; semester: number }) {
+/** HOD only. The course is created in the calling HOD's department. */
+export async function createCourseAction(auth: Auth, input: { departmentId?: string; name: string; code: string; credits: number; description: string; semester: number }) {
+  const g = await requireHod(auth);
+  if (!g.ok) return { success: false, error: g.error };
+  if (!input?.name?.trim() || !input?.code?.trim()) return { success: false, error: 'Course name and code are required.' };
   if (isSupabaseConfigured()) {
     const supabase = createAdminClient();
     const { error } = await supabase.from('courses').insert({
-      department_id: input.departmentId,
+      department_id: g.viewer.departmentId!,
       name: input.name,
       code: input.code,
       credits: input.credits,
@@ -66,7 +78,16 @@ export async function createCourseAction(input: { departmentId: string; name: st
   return { success: false, error: 'Supabase not configured' };
 }
 
-export async function allocateFacultyAction(input: { courseId: string; facultyId: string; section: string; batch: string }) {
+/**
+ * HOD only. The course must belong to the HOD's department. The faculty member may come from any
+ * department (cross-department teaching), but must be a faculty member or HOD.
+ */
+export async function allocateFacultyAction(auth: Auth, input: { courseId: string; facultyId: string; section: string; batch: string }) {
+  const g = await requireHod(auth);
+  if (!g.ok) return { success: false, error: g.error };
+  if (!input?.courseId || !input?.facultyId) return { success: false, error: 'Course and faculty are required.' };
+  if (!(await courseInDepartment(input.courseId, g.viewer.departmentId!))) return { success: false, error: NOT_IN_DEPARTMENT };
+  if (!(await isFacultyMember(input.facultyId))) return { success: false, error: 'That user is not a faculty member.' };
   if (isSupabaseConfigured()) {
     const supabase = createAdminClient();
     const { error } = await supabase.from('course_allocations').insert({
@@ -83,7 +104,11 @@ export async function allocateFacultyAction(input: { courseId: string; facultyId
   return { success: false, error: 'Supabase not configured' };
 }
 
-export async function removeAllocationAction(allocationId: string) {
+/** HOD only, and only for an allocation of a course in the HOD's department. */
+export async function removeAllocationAction(auth: Auth, allocationId: string) {
+  const g = await requireHod(auth);
+  if (!g.ok) return { success: false, error: g.error };
+  if (!(await allocationInDepartment(allocationId, g.viewer.departmentId!))) return { success: false, error: NOT_IN_DEPARTMENT };
   if (isSupabaseConfigured()) {
     const supabase = createAdminClient();
     const { error } = await supabase.from('course_allocations').delete().eq('id', allocationId);
@@ -93,7 +118,11 @@ export async function removeAllocationAction(allocationId: string) {
   return { success: false, error: 'Supabase not configured' };
 }
 
-export async function searchFacultyByEmailAction(email: string) {
+/** HOD only. Finds a faculty member of any department, to allocate across departments. */
+export async function searchFacultyByEmailAction(auth: Auth, email: string) {
+  const g = await requireHod(auth);
+  if (!g.ok) return { success: false, error: g.error };
+  if (!email?.trim()) return { success: false, error: 'Enter an email' };
   if (isSupabaseConfigured()) {
     const supabase = createAdminClient();
     const { data, error } = await supabase
