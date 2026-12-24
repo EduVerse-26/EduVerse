@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { createAdminClient } from '@eduverse/api';
 import { uploadToR2, deleteFromR2, isR2Configured } from '@/lib/r2';
 import { mockResources } from '@eduverse/api/src/mock-data';
 import type { LearningResource, ResourceType } from '@eduverse/types';
@@ -12,22 +13,30 @@ function notifyResource(r: LearningResource) {
   });
 }
 
-function getSupabaseServerClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+/**
+ * The `resources` table is closed to the browser (no row security policies), so every read and
+ * write goes through this route with the service role key. There is no fallback to the anon key:
+ * when Supabase is configured without SUPABASE_SERVICE_ROLE_KEY the route refuses to work.
+ */
+const SERVICE_KEY_MISSING =
+  'Server is missing SUPABASE_SERVICE_ROLE_KEY. Add it to .env.local (project root) and restart the server.';
 
-  if (
-    !supabaseUrl ||
-    !serviceRoleKey ||
-    supabaseUrl.includes('placeholder') ||
-    supabaseUrl.includes('your-project-ref')
-  ) {
-    return null;
-  }
+function supabaseUrlConfigured() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  return !!url && !url.includes('placeholder') && !url.includes('your-project-ref');
+}
 
-  return createClient(supabaseUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
+/** Returns a 500 response when Supabase is configured but the service role key is not. */
+function serviceKeyMissing() {
+  return supabaseUrlConfigured() && !process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? NextResponse.json({ success: false, error: SERVICE_KEY_MISSING }, { status: 500 })
+    : null;
+}
+
+/** Service-role client, or null in local development (no Supabase). */
+function getSupabaseServerClient(): SupabaseClient | null {
+  if (!supabaseUrlConfigured() || !process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
+  return createAdminClient() as SupabaseClient;
 }
 
 function mapSupabaseRowToResource(row: any): LearningResource {
@@ -101,6 +110,8 @@ function applyFilters(list: LearningResource[], p: URLSearchParams) {
 // GET: List learning resources.
 // Students only receive resources targeted at their own year / section / department.
 export async function GET(req: NextRequest) {
+  const keyMissing = serviceKeyMissing();
+  if (keyMissing) return keyMissing;
   const { searchParams } = new URL(req.url);
   const supabase = getSupabaseServerClient();
 
@@ -148,6 +159,8 @@ function withoutAudienceParams(p: URLSearchParams) {
 
 // POST: Upload file to Cloudflare R2 and save metadata to Supabase
 export async function POST(req: NextRequest) {
+  const keyMissing = serviceKeyMissing();
+  if (keyMissing) return keyMissing;
   try {
     const formData = await req.formData();
     const file = formData.get('file') as File | null;
@@ -333,6 +346,8 @@ export async function POST(req: NextRequest) {
 
 // DELETE: Remove resource from Supabase and delete file from Cloudflare R2
 export async function DELETE(req: NextRequest) {
+  const keyMissing = serviceKeyMissing();
+  if (keyMissing) return keyMissing;
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');

@@ -591,3 +591,16 @@ ALTER TABLE public.internal_marks ADD COLUMN IF NOT EXISTS assignment2 NUMERIC(5
 ALTER TABLE public.internal_marks ADD COLUMN IF NOT EXISTS pedagogy NUMERIC(5,2);
 
 NOTIFY pgrst, 'reload schema';
+
+-- ============================================================
+-- close_resources_table.sql
+-- ============================================================
+DROP POLICY IF EXISTS "Allow select for all" ON public.resources;
+DROP POLICY IF EXISTS "Allow insert for all" ON public.resources;
+DROP POLICY IF EXISTS "Allow update for all" ON public.resources;
+DROP POLICY IF EXISTS "Allow delete for all" ON public.resources;
+
+ALTER TABLE public.resources ENABLE ROW LEVEL SECURITY;
+
+-- Check: this should return no rows
+-- SELECT policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = 'resources';

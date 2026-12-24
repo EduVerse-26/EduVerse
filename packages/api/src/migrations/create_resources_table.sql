@@ -22,27 +22,16 @@ CREATE TABLE IF NOT EXISTS public.resources (
   updated_at TIMESTAMPTZ DEFAULT now()
 );
 
--- Enable Row Level Security
+-- Enable Row Level Security. No policies are created on purpose: the browser (anon key) can
+-- neither read nor write this table. The app reads and writes it only from server code
+-- (apps/web/src/app/api/resources) with the service role key, which bypasses row security.
 ALTER TABLE public.resources ENABLE ROW LEVEL SECURITY;
 
--- Drop existing policies if re-running
+-- Remove the old open policies if this script is re-run on an existing database
 DROP POLICY IF EXISTS "Allow select for all" ON public.resources;
 DROP POLICY IF EXISTS "Allow insert for all" ON public.resources;
 DROP POLICY IF EXISTS "Allow update for all" ON public.resources;
 DROP POLICY IF EXISTS "Allow delete for all" ON public.resources;
-
--- Policies allowing access
-CREATE POLICY "Allow select for all" ON public.resources
-  FOR SELECT USING (true);
-
-CREATE POLICY "Allow insert for all" ON public.resources
-  FOR INSERT WITH CHECK (true);
-
-CREATE POLICY "Allow update for all" ON public.resources
-  FOR UPDATE USING (true);
-
-CREATE POLICY "Allow delete for all" ON public.resources
-  FOR DELETE USING (true);
 
 -- Indexes for fast filtering
 CREATE INDEX IF NOT EXISTS idx_resources_course_id ON public.resources(course_id);

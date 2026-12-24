@@ -13,7 +13,8 @@ export async function GET() {
   const r2 = await checkR2Health();
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // Service role only: the resources table has no policies for the anon key
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   let supabase: { configured: boolean; ok: boolean; usingServiceRole: boolean; error?: string } = {
     configured: false, ok: false, usingServiceRole: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
   };
@@ -34,7 +35,9 @@ export async function GET() {
       supabase.error = err?.message || 'Supabase connection failed';
     }
   } else {
-    supabase.error = 'Supabase URL/key not configured';
+    supabase.error = url && !url.includes('placeholder') && !url.includes('your-project-ref')
+      ? 'SUPABASE_SERVICE_ROLE_KEY is not set'
+      : 'Supabase URL/key not configured';
   }
 
   return NextResponse.json({ ok: r2.ok && supabase.ok, r2, supabase });
