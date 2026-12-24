@@ -107,9 +107,14 @@ export interface Targeted {
   departmentId?: string;
 }
 
-/** Untargeted fields match everyone. */
+/**
+ * Whether a targeted item (resource, quiz, exam, assignment) is meant for this student.
+ * Untargeted fields match everyone. Each field the item sets must be matched by a known
+ * attribute of the student: a student with no department, year or section on record does
+ * not see items limited to one. The single rule for the whole app (also used by /api/resources).
+ */
 export function visibleToStudent(item: Targeted, v: Viewer): boolean {
-  if (item.departmentId && v.departmentId && item.departmentId !== v.departmentId) return false;
+  if (item.departmentId && item.departmentId !== v.departmentId) return false;
   if (item.academicYear && item.academicYear !== v.academicYear) return false;
   if (item.sections?.length && (!v.section || !item.sections.map(s => s.toUpperCase()).includes(v.section))) return false;
   return true;

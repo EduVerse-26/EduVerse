@@ -5,7 +5,7 @@ import { uploadToR2, deleteFromR2, isR2Configured } from '@/lib/r2';
 import { mockResources } from '@eduverse/api/src/mock-data';
 import type { LearningResource, ResourceType } from '@eduverse/types';
 import { notifyTargetStudents, removeNotifications } from '@/lib/notification-store';
-import { getViewer } from '@/lib/server-viewer';
+import { getViewer, visibleToStudent, type Viewer } from '@/lib/server-viewer';
 
 function notifyResource(r: LearningResource) {
   return notifyTargetStudents(r, {
@@ -63,14 +63,6 @@ function mapSupabaseRowToResource(row: any): LearningResource {
   };
 }
 
-interface Viewer {
-  id: string;
-  role: string;
-  departmentId?: string;
-  academicYear?: number;
-  section?: string;
-}
-
 /**
  * Identifies the caller from the `Authorization: Bearer <access token>` header (Supabase mode).
  * Uses the shared, briefly cached identity lookup, so repeat requests skip two database round trips.
@@ -79,14 +71,6 @@ async function resolveViewer(req: NextRequest, _supabase: SupabaseClient): Promi
   const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
   if (!token) return null;
   return getViewer(token);
-}
-
-/** Whether a resource targets this student (year, section, department). Untargeted fields match everyone. */
-function visibleToStudent(r: LearningResource, v: Viewer) {
-  if (r.departmentId && v.departmentId && r.departmentId !== v.departmentId) return false;
-  if (r.academicYear && r.academicYear !== v.academicYear) return false;
-  if (r.sections?.length && (!v.section || !r.sections.map(s => s.toUpperCase()).includes(v.section))) return false;
-  return true;
 }
 
 function applyFilters(list: LearningResource[], p: URLSearchParams) {
