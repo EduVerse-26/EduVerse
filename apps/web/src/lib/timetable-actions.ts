@@ -52,31 +52,44 @@ function validateSlot(s: Partial<TimetableSlot>): string | null {
 const YEAR_NAME = ['', '1st Year', '2nd Year', '3rd Year', '4th Year'];
 const DAY_NAME = (d: string) => d.charAt(0).toUpperCase() + d.slice(1);
 
-/** Department slots on one day, for clash checks. */
-async function slotsOnDay(v: Viewer, day: string): Promise<SavedSlot[]> {
+type DaySlot = SavedSlot & { departmentId: string | null };
+
+/** Every department's slots on one day, for clash checks (faculty and rooms are shared across departments). */
+async function slotsOnDay(day: string): Promise<DaySlot[]> {
   const supabase = db();
-  if (!supabase) return localSlots.filter(s => s.day === day && s.departmentId === (v.departmentId || null));
-  let q = supabase.from('timetable_slots').select('*').eq('day', day);
-  q = v.departmentId ? q.eq('department_id', v.departmentId) : q.is('department_id', null);
-  const { data } = await q;
-  return (data || []).map(rowToSlot);
+  if (!supabase) return localSlots.filter(s => s.day === day);
+  const { data } = await supabase.from('timetable_slots').select('*').eq('day', day);
+  return (data || []).map((r: any) => ({ ...rowToSlot(r), departmentId: r.department_id ?? null }));
 }
 
+const roomName = (r?: string) => String(r || '').trim().replace(/\s+/g, ' ').toUpperCase();
+const deptLabel = (o: DaySlot, mine: string | null) => (o.departmentId === mine ? '' : ' in another department');
+
 /**
- * Stops two classes in the same cell, and one faculty member teaching two classes at once.
+ * Stops two classes in the same cell, one faculty member teaching two classes at once (in any
+ * department), and one room holding two classes at once (in any department).
  * `pending` holds other slots being saved in the same request (Excel import).
  */
 async function findClash(v: Viewer, academicYear: number, section: string, s: Partial<TimetableSlot>, excludeId?: string, pending: SavedSlot[] = [], replacingClass = false): Promise<string | null> {
-  const existing = (await slotsOnDay(v, s.day!)).filter(o => o.id !== excludeId
-    && !(replacingClass && o.academicYear === academicYear && o.section === section));
-  const others = [...existing, ...pending.filter(o => o.day === s.day)];
-  const sameCell = others.find(o => o.academicYear === academicYear && o.section === section && o.period === s.period);
+  const mine = v.departmentId || null;
+  const existing = (await slotsOnDay(s.day!)).filter(o => o.id !== excludeId
+    && !(replacingClass && o.departmentId === mine && o.academicYear === academicYear && o.section === section));
+  const others: DaySlot[] = [...existing, ...pending.filter(o => o.day === s.day).map(o => ({ ...o, departmentId: mine }))];
+  const sameCell = others.find(o => o.departmentId === mine && o.academicYear === academicYear && o.section === section && o.period === s.period);
   if (sameCell) return `${DAY_NAME(s.day!)} period ${s.period} already has ${sameCell.courseCode || sameCell.type}. Edit that slot instead.`;
-  if (isTeaching(s.type) && s.facultyId) {
-    const busy = others.find(o => o.facultyId === s.facultyId && isTeaching(o.type)
-      && timesOverlap(s.startTime!, s.endTime!, o.startTime, o.endTime));
+  if (!isTeaching(s.type)) return null;
+  const overlapping = others.filter(o => isTeaching(o.type) && timesOverlap(s.startTime!, s.endTime!, o.startTime, o.endTime));
+  if (s.facultyId) {
+    const busy = overlapping.find(o => o.facultyId === s.facultyId);
     if (busy) {
-      return `${s.facultyName || 'This faculty member'} already teaches ${busy.courseCode || 'a class'} for ${YEAR_NAME[busy.academicYear] || 'another year'} Section ${busy.section} on ${DAY_NAME(s.day!)} ${busy.startTime}–${busy.endTime}.`;
+      return `${s.facultyName || 'This faculty member'} already teaches ${busy.courseCode || 'a class'} for ${YEAR_NAME[busy.academicYear] || 'another year'} Section ${busy.section}${deptLabel(busy, mine)} on ${DAY_NAME(s.day!)} ${busy.startTime}–${busy.endTime}.`;
+    }
+  }
+  const room = roomName(s.room);
+  if (room) {
+    const taken = overlapping.find(o => roomName(o.room) === room);
+    if (taken) {
+      return `Room ${s.room!.trim()} is already used by ${taken.courseCode || 'a class'} for ${YEAR_NAME[taken.academicYear] || 'another year'} Section ${taken.section}${deptLabel(taken, mine)} on ${DAY_NAME(s.day!)} ${taken.startTime}–${taken.endTime}.`;
     }
   }
   return null;
