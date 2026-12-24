@@ -56,7 +56,8 @@ export interface ExamModeState {
   fullscreenAvailable: boolean;
   warning: { message: string; remaining: number } | null;
   starting: boolean;
-  start: () => Promise<boolean>;
+  /** Starts or resumes the session: the session when the exam may go on, otherwise false. */
+  start: () => Promise<ExamSession | false>;
   reenterFullscreen: () => Promise<void>;
   dismissWarning: () => void;
   /** Leave exam mode (after submitting). Exiting fullscreen afterwards is not a violation. */
@@ -145,7 +146,8 @@ export function useExamMode(opts: {
     if (res.data.violations > 0 && !res.data.terminated) {
       toast.warning(`Resumed with ${res.data.violations} of ${res.data.maxWarnings} warnings used.`);
     }
-    return !res.data.terminated;
+    // The session (with the server's start time) when the exam may go on; false otherwise
+    return res.data.terminated ? false : res.data;
   }, [auth, opts.kind, opts.examId, applySession]);
 
   const reenterFullscreen = useCallback(async () => {

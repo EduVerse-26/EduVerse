@@ -104,9 +104,10 @@ export default function TakeQuizPage() {
   examFinishRef.current = examMode.finish;
 
   const beginExam = async () => {
-    const ok = await examMode.start();
-    if (!ok) return;
-    if (!startedAt) setStartedAt(new Date().toISOString());
+    const session = await examMode.start();
+    if (!session) return;
+    // The countdown follows the server's start time, which is what the server enforces
+    setStartedAt(session.startedAt || startedAt || new Date().toISOString());
     setStage('taking');
   };
 

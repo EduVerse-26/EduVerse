@@ -19,7 +19,7 @@ import type {
   ProgrammingLanguage, TestCaseResult, Verdict,
 } from '@eduverse/types';
 import { getViewer, isStaff, visibleToStudent, normalizeSections, type Viewer, type LocalUserHint } from './server-viewer';
-import { loadSession, isSessionLocked, resetSession, markSessionFinished, type ExamKind } from './exam-session-store';
+import { loadSession, isSessionLocked, resetSession, markSessionFinished, type ExamKind, type ExamSession } from './exam-session-store';
 import { runProgram, gradeProgram, activeEngine, RUNNER_NOT_CONFIGURED } from './code-runner';
 import { notifyTargetStudents, notifyUsers, removeNotifications } from './notification-store';
 
@@ -444,10 +444,31 @@ export async function getQuizAttemptsAction(auth: Auth, quizId: string): Promise
   return mockQuizAttempts.filter(a => a.quizId === quizId);
 }
 
+/** Grace after a quiz's own time limit, for the browser's auto-submit to arrive. */
+const QUIZ_GRACE_MS = 2 * 60_000;
+/** Grace after a coding exam's own time limit. */
+const CODING_GRACE_MS = 60_000;
+
+/**
+ * When a student's own time runs out: their exam session's start as recorded by the server
+ * (never a time sent by the browser), or the opening time if they started early, plus the
+ * duration. A faculty-granted re-attempt deletes the old session, so it starts a fresh timer.
+ */
+function timeUpError(session: ExamSession | null, exam: { duration?: number; startTime?: string }, graceMs: number, what: string): string | null {
+  const minutes = Number(exam.duration) || 0;
+  if (!session?.startedAt || minutes <= 0) return null;
+  const started = Date.parse(session.startedAt);
+  if (!Number.isFinite(started)) return null;
+  const opens = exam.startTime ? Date.parse(exam.startTime) : NaN;
+  const from = Number.isFinite(opens) ? Math.max(started, opens) : started;
+  return Date.now() > from + minutes * 60_000 + graceMs ? `Your time for this ${what} is over.` : null;
+}
+
 /** Student: grades and stores their (single) attempt. Returns the attempt; reload the quiz to see answers. */
 export async function submitQuizAttemptAction(auth: Auth, input: {
   quizId: string;
   answers: Record<string, string>;
+  /** Ignored: the server's exam session start is used. Kept so older pages still work. */
   startedAt?: string;
 }): Promise<Result<QuizAttempt>> {
   const v = await getViewer(auth.token, auth.local);
@@ -463,8 +484,11 @@ export async function submitQuizAttemptAction(auth: Auth, input: {
     if (!isOpenNow(undefined, quiz.endTime, 2 * 60_000)) return { success: false, error: 'This quiz has closed' };
   }
   if (await findAttempt(quiz.id, v.id)) return { success: false, error: 'You have already submitted this quiz' };
-  if (!(await loadSession('quiz', quiz.id, v.id))) return { success: false, error: EXAM_MODE_REQUIRED };
+  const session = await loadSession('quiz', quiz.id, v.id);
+  if (!session) return { success: false, error: EXAM_MODE_REQUIRED };
   if (await isSessionLocked('quiz', quiz.id, v.id)) return { success: false, error: EXAM_LOCKED };
+  const timeUp = timeUpError(session, quiz, QUIZ_GRACE_MS, 'quiz');
+  if (timeUp) return { success: false, error: timeUp };
 
   const score = quiz.questions.reduce((acc, q) => {
     const given = (input.answers[q.id] || '').trim().toLowerCase();
@@ -473,7 +497,7 @@ export async function submitQuizAttemptAction(auth: Auth, input: {
   const totalPoints = quiz.totalPoints || sumQuizPoints(quiz.questions);
   const attempt: QuizAttempt = {
     id: newId('attempt'), quizId: quiz.id, studentId: v.id, studentName: v.name,
-    answers: input.answers, startedAt: input.startedAt || new Date().toISOString(),
+    answers: input.answers, startedAt: session.startedAt || new Date().toISOString(),
     submittedAt: new Date().toISOString(), score, totalPoints,
     percentage: totalPoints ? Math.round((score / totalPoints) * 100) : 0,
   };
@@ -691,9 +715,12 @@ export async function runCodeAction(auth: Auth, input: {
   if (!exam || !problem) return { success: false, error: 'Problem not found' };
   if (v.role === 'student') {
     if (!exam.isPublished || !visibleToStudent(exam, v)) return { success: false, error: 'Problem not found' };
-    if (!(await loadSession('coding', exam.id, v.id))) return { success: false, error: EXAM_MODE_REQUIRED };
+    const session = await loadSession('coding', exam.id, v.id);
+    if (!session) return { success: false, error: EXAM_MODE_REQUIRED };
     if (await isSessionLocked('coding', exam.id, v.id)) return { success: false, error: EXAM_LOCKED };
     if (await isFinished('coding', exam.id, v.id)) return { success: false, error: EXAM_FINISHED };
+    const timeUp = timeUpError(session, exam, CODING_GRACE_MS, 'exam');
+    if (timeUp) return { success: false, error: timeUp };
   } else if (!canManage(v, exam)) {
     return { success: false, error: 'Problem not found' };
   }
@@ -755,9 +782,12 @@ export async function submitCodeAction(auth: Auth, input: {
     if (!isOpenNow(undefined, exam.endTime, 60_000)) return { success: false, error: 'The exam has ended' };
   }
   if (!exam.allowedLanguages.includes(input.language)) return { success: false, error: `${input.language} is not allowed for this exam` };
-  if (!(await loadSession('coding', exam.id, v.id))) return { success: false, error: EXAM_MODE_REQUIRED };
+  const session = await loadSession('coding', exam.id, v.id);
+  if (!session) return { success: false, error: EXAM_MODE_REQUIRED };
   if (await isSessionLocked('coding', exam.id, v.id)) return { success: false, error: EXAM_LOCKED };
   if (await isFinished('coding', exam.id, v.id)) return { success: false, error: EXAM_FINISHED };
+  const timeUp = timeUpError(session, exam, CODING_GRACE_MS, 'exam');
+  if (timeUp) return { success: false, error: timeUp };
 
   if (!input.code.trim()) return { success: false, error: 'Write some code first' };
   if (!activeEngine()) return { success: false, error: RUNNER_NOT_CONFIGURED };
