@@ -49,7 +49,7 @@ const status = async (h: (r: NextRequest) => Promise<Response>, url: string) => 
   ok('route: signed download link accepted', (await status(downloadGET, dl.data.url)) !== 403);
   const t = new URL(view.data.url, 'http://x').searchParams.get('t')!;
   ok('route: token for one file does not open another', (await status(fileGET, `/api/resources/file?key=${encodeURIComponent('resources/other.pdf')}&t=${encodeURIComponent(t)}`)) === 403);
-  ok('route: tampered token refused', (await status(fileGET, view.data.url.replace(/.$/, c => c === 'A' ? 'B' : 'A'))) === 403);
+  ok('route: tampered token refused', (await status(fileGET, view.data.url.replace(/.$/, (c: string) => c === 'A' ? 'B' : 'A'))) === 403);
   off = 6 * 60e3; ok('route: link expires after 5 minutes', (await status(fileGET, view.data.url)) === 403); off = 0;
 
   // ---- assignments
