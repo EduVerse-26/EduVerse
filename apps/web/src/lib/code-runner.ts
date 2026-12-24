@@ -174,46 +174,97 @@ function exec(cmd: string, args: string[], opts: { cwd: string; stdin: string; t
   });
 }
 
-async function runLocal(i: RunInput): Promise<RunResult> {
+/** A program written to a temporary folder and, where needed, compiled: ready to run many times. */
+interface PreparedProgram {
+  dir: string;
+  cmd: string;
+  args: string[];
+  /** Extra wall-clock time for start-up (the JVM). */
+  extraMs: number;
+}
+
+type Prepared = { ok: true; program: PreparedProgram } | { ok: false; result: RunResult };
+
+const compileError = (stderr: string, code: number | null, timeMs = 0): RunResult =>
+  ({ status: 'compile_error', stdout: '', stderr, exitCode: code, timeMs, message: stderr || 'Compilation failed' });
+const internal = (message: string): RunResult => ({ status: 'internal_error', stdout: '', stderr: '', exitCode: null, timeMs: 0, message });
+
+/** Java: the file is named after the public class (javac requires it); the class to run is that one, else the first class. */
+function javaClasses(code: string): { file: string; main: string } {
+  const plain = code.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ').replace(/"(?:\\.|[^"\\])*"/g, '""');
+  const pub = plain.match(/\bpublic\s+(?:(?:final|abstract|strictfp)\s+)*class\s+([A-Za-z_$][\w$]*)/);
+  const first = plain.match(/\bclass\s+([A-Za-z_$][\w$]*)/);
+  const main = pub?.[1] || first?.[1] || 'Main';
+  return { file: `${pub?.[1] || 'Main'}.java`, main };
+}
+
+/**
+ * Writes the program once and checks or compiles it once: C, C++ and Java are compiled here,
+ * and Python and JavaScript are checked for syntax errors, which are reported as compile errors.
+ */
+async function prepareLocal(i: Pick<RunInput, 'language' | 'code' | 'memoryMb'>): Promise<Prepared> {
   const dir = await mkdtemp(path.join(tmpdir(), 'eduverse-run-'));
-  const timeoutMs = Math.max(500, i.timeLimitSec * 1000);
   const isWin = process.platform === 'win32';
+  const fail = async (result: RunResult): Promise<Prepared> => { await rm(dir, { recursive: true, force: true }).catch(() => {}); return { ok: false, result }; };
   try {
-    let cmd: string; let args: string[];
     if (i.language === 'python') {
       const py = exists('python3') && !isWin ? 'python3' : 'python';
       await writeFile(path.join(dir, 'main.py'), i.code);
-      cmd = py; args = ['-I', 'main.py'];
-    } else if (i.language === 'javascript') {
+      // Syntax check only (nothing runs, nothing is written)
+      const c = await exec(py, ['-I', '-c', "import sys\nsrc=open('main.py','rb').read()\ncompile(src,'main.py','exec')"], { cwd: dir, stdin: '', timeoutMs: 10_000 });
+      if (c.code !== 0) return fail(compileError(c.stderr, c.code, c.timeMs));
+      return { ok: true, program: { dir, cmd: py, args: ['-I', 'main.py'], extraMs: 0 } };
+    }
+    if (i.language === 'javascript') {
       await writeFile(path.join(dir, 'main.js'), i.code);
-      cmd = 'node'; args = [`--max-old-space-size=${i.memoryMb}`, 'main.js'];
-    } else if (i.language === 'java') {
-      // Single-file source launcher (Java 11+): runs the first top-level class, any class name works
-      await writeFile(path.join(dir, 'Main.java'), i.code);
-      cmd = 'java'; args = [`-Xmx${i.memoryMb}m`, '-Xss64m', 'Main.java'];
-    } else {
-      const compiler = i.language === 'cpp' ? 'g++' : 'gcc';
-      if (!exists(compiler)) {
-        return { status: 'internal_error', stdout: '', stderr: '', exitCode: null, timeMs: 0, message: `${i.language === 'cpp' ? 'C++' : 'C'} is not available: the ${compiler} compiler is not installed on this server.` };
-      }
-      const src = i.language === 'cpp' ? 'main.cpp' : 'main.c';
-      const bin = isWin ? 'main.exe' : 'main';
-      await writeFile(path.join(dir, src), i.code);
-      const c = await exec(compiler, [src, '-O2', '-o', bin, ...(i.language === 'cpp' ? ['-std=c++17'] : [])], { cwd: dir, stdin: '', timeoutMs: 20_000 });
-      if (c.code !== 0) return { status: 'compile_error', stdout: '', stderr: c.stderr, exitCode: c.code, timeMs: 0, message: c.stderr || 'Compilation failed' };
-      cmd = path.join(dir, bin); args = [];
+      const c = await exec('node', ['--check', 'main.js'], { cwd: dir, stdin: '', timeoutMs: 10_000 });
+      if (c.code !== 0) return fail(compileError(c.stderr, c.code, c.timeMs));
+      return { ok: true, program: { dir, cmd: 'node', args: [`--max-old-space-size=${i.memoryMb}`, 'main.js'], extraMs: 0 } };
     }
+    if (i.language === 'java') {
+      if (!exists('javac')) return fail(internal('Java is not available: the javac compiler is not installed on this server.'));
+      const { file, main } = javaClasses(i.code);
+      await writeFile(path.join(dir, file), i.code);
+      const c = await exec('javac', ['-encoding', 'UTF-8', '-d', '.', file], { cwd: dir, stdin: '', timeoutMs: 30_000 });
+      if (c.timedOut) return fail(internal('Java compilation took too long.'));
+      if (c.code !== 0) return fail(compileError(c.stderr || c.stdout, c.code, c.timeMs));
+      // JVM start-up is not the student's time
+      return { ok: true, program: { dir, cmd: 'java', args: [`-Xmx${i.memoryMb}m`, '-Xss64m', '-cp', '.', main], extraMs: 1500 } };
+    }
+    const compiler = i.language === 'cpp' ? 'g++' : 'gcc';
+    if (!exists(compiler)) {
+      return fail(internal(`${i.language === 'cpp' ? 'C++' : 'C'} is not available: the ${compiler} compiler is not installed on this server.`));
+    }
+    const src = i.language === 'cpp' ? 'main.cpp' : 'main.c';
+    const bin = isWin ? 'main.exe' : 'main';
+    await writeFile(path.join(dir, src), i.code);
+    const c = await exec(compiler, [src, '-O2', '-o', bin, ...(i.language === 'cpp' ? ['-std=c++17'] : [])], { cwd: dir, stdin: '', timeoutMs: 20_000 });
+    if (c.code !== 0) return fail(compileError(c.stderr, c.code));
+    return { ok: true, program: { dir, cmd: path.join(dir, bin), args: [], extraMs: 0 } };
+  } catch (err) {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+    throw err;
+  }
+}
 
-    // Java's launcher compiles first, so give it extra wall-clock time
-    const r = await exec(cmd, args, { cwd: dir, stdin: i.stdin, timeoutMs: i.language === 'java' ? timeoutMs + 4000 : timeoutMs });
-    if (r.timedOut) return { status: 'timeout', stdout: r.stdout, stderr: r.stderr, exitCode: null, timeMs: r.timeMs };
-    if (i.language === 'java' && r.code !== 0 && /error: compilation failed|\.java:\d+: error/.test(r.stderr)) {
-      return { status: 'compile_error', stdout: '', stderr: r.stderr, exitCode: r.code, timeMs: r.timeMs, message: r.stderr };
-    }
-    if (r.code !== 0) return { status: 'runtime_error', stdout: r.stdout, stderr: r.stderr, exitCode: r.code, timeMs: r.timeMs };
-    return { status: 'ok', stdout: r.stdout, stderr: r.stderr, exitCode: 0, timeMs: r.timeMs };
+/** Runs a prepared program once with this input. */
+async function runPrepared(p: PreparedProgram, stdin: string, timeLimitSec: number): Promise<RunResult> {
+  const timeoutMs = Math.max(500, timeLimitSec * 1000) + p.extraMs;
+  const r = await exec(p.cmd, p.args, { cwd: p.dir, stdin, timeoutMs });
+  if (r.timedOut) return { status: 'timeout', stdout: r.stdout, stderr: r.stderr, exitCode: null, timeMs: r.timeMs };
+  if (r.code !== 0) return { status: 'runtime_error', stdout: r.stdout, stderr: r.stderr, exitCode: r.code, timeMs: r.timeMs };
+  return { status: 'ok', stdout: r.stdout, stderr: r.stderr, exitCode: 0, timeMs: r.timeMs };
+}
+
+const cleanup = (p: PreparedProgram) => rm(p.dir, { recursive: true, force: true }).catch(() => {});
+
+async function runLocal(i: RunInput): Promise<RunResult> {
+  const prep = await prepareLocal(i);
+  if (!prep.ok) return prep.result;
+  try {
+    return await runPrepared(prep.program, i.stdin, i.timeLimitSec);
   } finally {
-    rm(dir, { recursive: true, force: true }).catch(() => {});
+    await cleanup(prep.program);
   }
 }
 
@@ -232,33 +283,61 @@ export interface GradedCase extends TestCaseResult {
   input?: string;
 }
 
-/** Runs the program against each test case. Stops early on a compile error. */
+/**
+ * Runs the program against each test case. Stops early on a compile error.
+ * Locally the program is compiled (or syntax-checked) once and then run for every case.
+ */
 export async function gradeProgram(
   base: Omit<RunInput, 'stdin'>,
   cases: TestCase[],
 ): Promise<{ results: GradedCase[]; compileError?: string; internalError?: string }> {
-  const results: GradedCase[] = [];
-  for (const tc of cases) {
-    const r = await runProgram({ ...base, stdin: tc.input });
-    if (r.status === 'internal_error') return { results, internalError: r.message || 'Code runner error' };
-    if (r.status === 'compile_error') {
-      const failed = cases.map(c => ({
-        testCaseId: c.id, passed: false, verdict: 'compilation_error' as Verdict, isHidden: c.isHidden,
-        expectedOutput: c.isHidden ? undefined : c.expectedOutput, input: c.isHidden ? undefined : c.input,
-      }));
-      return { results: failed, compileError: r.message || r.stderr };
+  const compileFailed = (r: RunResult) => ({
+    results: cases.map(c => ({
+      testCaseId: c.id, passed: false, verdict: 'compilation_error' as Verdict, isHidden: c.isHidden,
+      expectedOutput: c.isHidden ? undefined : c.expectedOutput, input: c.isHidden ? undefined : c.input,
+    })),
+    compileError: r.message || r.stderr,
+  });
+
+  let run: (stdin: string) => Promise<RunResult> = stdin => runProgram({ ...base, stdin });
+  let prepared: PreparedProgram | null = null;
+  if (activeEngine() === 'local') {
+    let prep: Prepared;
+    try {
+      prep = await prepareLocal(base);
+    } catch (err: any) {
+      console.error('[code-runner:local]', err);
+      return { results: [], internalError: `Code runner error: ${err?.message || err}` };
     }
-    const verdict: Verdict = r.status === 'timeout' ? 'time_limit_exceeded'
-      : r.status === 'runtime_error' ? 'runtime_error'
-      : outputsMatch(r.stdout, tc.expectedOutput) ? 'accepted' : 'wrong_answer';
-    results.push({
-      testCaseId: tc.id, passed: verdict === 'accepted', verdict, isHidden: tc.isHidden,
-      executionTime: r.timeMs / 1000,
-      actualOutput: tc.isHidden ? undefined : r.stdout,
-      expectedOutput: tc.isHidden ? undefined : tc.expectedOutput,
-      input: tc.isHidden ? undefined : tc.input,
-      stderr: tc.isHidden ? undefined : r.stderr.slice(0, 4000),
-    });
+    if (!prep.ok) {
+      if (prep.result.status === 'compile_error') return compileFailed(prep.result);
+      return { results: [], internalError: prep.result.message || 'Code runner error' };
+    }
+    prepared = prep.program;
+    run = stdin => runPrepared(prep.program, stdin, base.timeLimitSec).catch((err: any): RunResult =>
+      internal(`Code runner error: ${err?.message || err}`));
   }
-  return { results };
+
+  try {
+    const results: GradedCase[] = [];
+    for (const tc of cases) {
+      const r = await run(tc.input);
+      if (r.status === 'internal_error') return { results, internalError: r.message || 'Code runner error' };
+      if (r.status === 'compile_error') return compileFailed(r);
+      const verdict: Verdict = r.status === 'timeout' ? 'time_limit_exceeded'
+        : r.status === 'runtime_error' ? 'runtime_error'
+        : outputsMatch(r.stdout, tc.expectedOutput) ? 'accepted' : 'wrong_answer';
+      results.push({
+        testCaseId: tc.id, passed: verdict === 'accepted', verdict, isHidden: tc.isHidden,
+        executionTime: r.timeMs / 1000,
+        actualOutput: tc.isHidden ? undefined : r.stdout,
+        expectedOutput: tc.isHidden ? undefined : tc.expectedOutput,
+        input: tc.isHidden ? undefined : tc.input,
+        stderr: tc.isHidden ? undefined : r.stderr.slice(0, 4000),
+      });
+    }
+    return { results };
+  } finally {
+    if (prepared) await cleanup(prepared);
+  }
 }
