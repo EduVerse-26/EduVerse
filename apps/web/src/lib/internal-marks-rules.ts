@@ -80,7 +80,8 @@ export function computeInternal(e: MarkEntry, attendance: { held: number; presen
   return {
     ...e,
     mid, assignment, attendance: att,
-    attendancePercent: attendancePercent === null ? null : Math.round(attendancePercent * 100) / 100,
+    // Shown to 2 decimals, cut down (never rounded up past a band line); the marks use the exact value
+    attendancePercent: attendancePercent === null ? null : Math.floor((attendance!.present * 10000) / attendance!.held) / 100,
     total: known.length ? known.reduce((a, b) => a + b, 0) : null,
     complete: known.length === parts.length,
   };

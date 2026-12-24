@@ -17,6 +17,8 @@ const tooltipStyle = {
   boxShadow: '0 4px 12px rgba(0,0,0,0.08)', fontSize: '12px', color: 'hsl(var(--foreground))',
 };
 const pct = (v: number | null) => (v === null ? '—' : `${v}%`);
+/** Attendance is shown to 2 decimals. */
+const attPct = (v: number | null) => (v === null ? '—' : `${v.toFixed(2)}%`);
 
 export default function PerformancePage() {
   const { auth, ready } = useServerAuth();
@@ -33,7 +35,7 @@ export default function PerformancePage() {
   const loading = isLoading || !ready;
 
   const stats = [
-    { label: 'Attendance', value: pct(p?.averageAttendance ?? null), icon: Users, cls: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400', sub: 'Average across posted classes' },
+    { label: 'Attendance', value: attPct(p?.averageAttendance ?? null), icon: Users, cls: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400', sub: 'Average across posted classes' },
     { label: 'Average Score', value: pct(p?.averageScore ?? null), icon: GraduationCap, cls: 'bg-blue-500/10 text-blue-600 dark:text-blue-400', sub: 'Assignments, quizzes & coding' },
     { label: 'Honour Students', value: String(p?.honors ?? 0), icon: TrendingUp, cls: 'bg-amber-500/10 text-amber-600 dark:text-amber-400', sub: 'Average score 85% or above' },
     { label: 'Needs Attention', value: String(p?.atRisk.length ?? 0), icon: AlertTriangle, cls: 'bg-rose-500/10 text-rose-600 dark:text-rose-400', sub: 'Attendance < 75% or score < 65%' },
@@ -157,7 +159,7 @@ export default function PerformancePage() {
                       <td className="py-2.5 px-4 font-mono text-xs">{s.rollNumber || '—'}</td>
                       <td className="py-2.5 px-4 font-medium">{s.name}</td>
                       <td className="py-2.5 px-4 text-xs text-muted-foreground">{YEAR_LABELS[s.academicYear] || '—'} {s.section && `• ${s.section}`}</td>
-                      <td className={`py-2.5 px-4 text-center font-mono text-xs ${s.attendance !== null && s.attendance < 75 ? 'text-rose-600 font-semibold' : ''}`}>{pct(s.attendance)}</td>
+                      <td className={`py-2.5 px-4 text-center font-mono text-xs ${s.attendance !== null && s.attendance < 75 ? 'text-rose-600 font-semibold' : ''}`}>{attPct(s.attendance)}</td>
                       <td className={`py-2.5 px-4 text-center font-mono text-xs ${s.score !== null && s.score < 65 ? 'text-rose-600 font-semibold' : ''}`}>{pct(s.score)}</td>
                     </tr>
                   ))}

@@ -53,5 +53,12 @@ export function campusNow(at: Date = new Date()) {
   };
 }
 
-/** Percentage rounded to a whole number; 0 when there is nothing to count. */
-export const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+/** Exact percentage (not rounded), for rules such as the 75 % at-risk line; 0 when there is nothing to count. */
+export const exactPercent = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
+
+/**
+ * Percentage for display, to 2 decimals; 0 when there is nothing to count.
+ * Cut down rather than rounded, so a shown value never reaches a line the exact value is
+ * below (74.996 % shows as 74.99 %, not 75 %).
+ */
+export const percent = (part: number, whole: number) => (whole > 0 ? Math.floor((part * 10000) / whole) / 100 : 0);

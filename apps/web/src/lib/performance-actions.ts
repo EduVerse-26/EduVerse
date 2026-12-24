@@ -9,7 +9,7 @@
 import { createAdminClient, isSupabaseConfigured } from '@eduverse/api';
 import { getViewer, type Viewer } from './server-viewer';
 import type { Auth } from './assessments-actions';
-import { percent } from './attendance-rules';
+import { percent, exactPercent } from './attendance-rules';
 import { computeInternal, validateEntry, ENTRY_FIELDS, type InternalMarks, type MarkEntry } from './internal-marks-rules';
 
 type Result<T> = { success: true; data: T } | { success: false; error: string };
@@ -139,11 +139,16 @@ async function collect(supabase: any, studentIds: string[]): Promise<{ data: Map
 
 /** One student's overall score: average of every graded item (assignments, quizzes, coding). */
 const overallScore = (d?: StudentData) => avg(d ? [...d.courses.values()].flatMap(b => [...b.assignment, ...b.quiz, ...b.coding]) : []);
-const overallAttendance = (d?: StudentData) => {
+/** Overall attendance: `exact` for the at-risk rule, `shown` (2 decimals) for display. */
+const overallAttendance = (d?: StudentData): { exact: number; shown: number } | null => {
   if (!d) return null;
   const held = [...d.courses.values()].reduce((a, b) => a + b.held, 0);
-  return held ? percent([...d.courses.values()].reduce((a, b) => a + b.present, 0), held) : null;
+  if (!held) return null;
+  const present = [...d.courses.values()].reduce((a, b) => a + b.present, 0);
+  return { exact: exactPercent(present, held), shown: percent(present, held) };
 };
+/** Below this exact attendance percentage a student is flagged at risk. */
+const AT_RISK_ATTENDANCE = 75;
 
 function monthly<T>(items: T[], at: (t: T) => string, value: (group: T[]) => number) {
   const groups = new Map<string, T[]>();
@@ -203,7 +208,7 @@ export async function getStudentPerformanceAction(auth: Auth): Promise<Result<St
   return {
     success: true,
     data: {
-      overallAttendance: overallAttendance(d),
+      overallAttendance: overallAttendance(d)?.shown ?? null,
       overallScore: overallScore(d),
       gradedItems: d.scores.length,
       trend: ordered.length < 4 ? 'stable' : recent - earlier >= 5 ? 'improving' : earlier - recent >= 5 ? 'declining' : 'stable',
@@ -249,8 +254,9 @@ export async function getClassPerformanceAction(auth: Auth, filter: { academicYe
   const { data, courseInfo } = await collect(supabase, students.map(s => s.id));
   const table: ClassStudentRow[] = students.map(s => {
     const d = data.get(s.id);
-    const attendance = overallAttendance(d), score = overallScore(d);
-    const flags = [attendance !== null && attendance < 75 ? `${attendance}% attendance` : '', score !== null && score < 65 ? `${score}% score` : ''].filter(Boolean);
+    const att = overallAttendance(d), score = overallScore(d);
+    const attendance = att ? att.shown : null;
+    const flags = [att && att.exact < AT_RISK_ATTENDANCE ? `${att.shown.toFixed(2)}% attendance` : '', score !== null && score < 65 ? `${score}% score` : ''].filter(Boolean);
     return { id: s.id, name: s.full_name || 'Student', rollNumber: s.roll_number || '', academicYear: s.academic_year || 0, section: s.section || '', attendance, score, flagged: flags.join(' • ') || null };
   }).sort((a, b) => (a.rollNumber || a.name).localeCompare(b.rollNumber || b.name, undefined, { numeric: true }));
 

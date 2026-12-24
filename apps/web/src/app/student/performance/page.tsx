@@ -37,7 +37,7 @@ function InternalMarksCard({ s }: { s: SubjectRow }) {
         {line('Mid', m.mid, MAX.mid, m.mid === null ? (m.mid1 !== null || m.mid2 !== null ? 'Waiting for both mids' : undefined) : `Mid 1: ${m.mid1} • Mid 2: ${m.mid2}`)}
         {line('Assignment', m.assignment, MAX.assignment, m.assignment === null ? (m.assignment1 !== null || m.assignment2 !== null ? 'Waiting for both assignments' : undefined) : `Assignment 1: ${m.assignment1} • Assignment 2: ${m.assignment2}`)}
         {line('Pedagogy', m.pedagogy, MAX.pedagogy)}
-        {line('Attendance', m.attendance, MAX.attendance, m.attendancePercent === null ? undefined : `${m.attendancePercent}% attended`)}
+        {line('Attendance', m.attendance, MAX.attendance, m.attendancePercent === null ? undefined : `${m.attendancePercent.toFixed(2)}% attended`)}
       </div>
       <div className="flex items-center justify-between pt-2 border-t border-border/70">
         <span className="text-sm font-semibold text-foreground">Total</span>
@@ -77,7 +77,7 @@ export default function StudentPerformancePage() {
               <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Overall Attendance</span>
               <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center"><CheckCircle2 className="w-4 h-4" /></div>
             </div>
-            {loading ? <Skeleton className="h-9 w-20" /> : <p className="text-3xl font-bold tracking-tight text-foreground">{perf?.overallAttendance ?? '—'}{perf?.overallAttendance !== null && perf?.overallAttendance !== undefined ? '%' : ''}</p>}
+            {loading ? <Skeleton className="h-9 w-20" /> : <p className="text-3xl font-bold tracking-tight text-foreground">{perf?.overallAttendance !== null && perf?.overallAttendance !== undefined ? `${perf.overallAttendance.toFixed(2)}%` : '—'}</p>}
             <div className="pt-2 border-t border-border/50 flex items-center justify-between">
               <span className="text-xs text-muted-foreground">Minimum requirement: 75%</span>
               {perf?.overallAttendance !== null && perf?.overallAttendance !== undefined && (
@@ -204,7 +204,7 @@ export default function StudentPerformancePage() {
                       </td>
                       <td className="py-3 px-4 text-center">
                         {s.attendance === null ? <span className="text-muted-foreground/50">—</span>
-                          : <Badge variant={s.attendance >= 75 ? 'success' : 'destructive'} className="text-xs">{s.attendance}%</Badge>}
+                          : <Badge variant={s.attendance >= 75 ? 'success' : 'destructive'} className="text-xs">{s.attendance.toFixed(2)}%</Badge>}
                       </td>
                       <td className="py-3 px-4 text-center text-muted-foreground font-mono text-xs">{cell(s.assignmentAvg)}</td>
                       <td className="py-3 px-4 text-center text-muted-foreground font-mono text-xs">{cell(s.quizAvg)}</td>
