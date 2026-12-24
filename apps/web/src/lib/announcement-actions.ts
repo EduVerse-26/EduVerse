@@ -11,7 +11,9 @@ import { mockAnnouncements, mockDepartments } from '@eduverse/api/src/mock-data'
 import { getViewer } from './server-viewer';
 import type { Auth } from './assessments-actions';
 import { notifyUsers, removeNotifications, usersWithRoles } from './notification-store';
-import { announcementPlainText, embeddedImageKeys, sanitizeAnnouncementHtml } from './announcement-html';
+import { announcementPlainText, embeddedImageKeys, sanitizeAnnouncementHtml, withSignedImageLinks } from './announcement-html';
+import { announcementFileLink, EMBED_LINK_TTL_MS } from './file-token';
+import type { Viewer } from './server-viewer';
 import { ATTACHMENT_TYPES, extensionOf, isValidKey, removeAnnouncementFiles } from './announcement-storage';
 import {
   allowedRecipients, canChooseDepartment, canPostAnnouncements, isRecipient, resolveAudience,
@@ -111,6 +113,11 @@ export async function getAnnouncementFormAction(auth: Auth): Promise<Result<Anno
   };
 }
 
+/** Embedded images get signed links for this viewer, who is allowed to read the announcement. */
+function forViewer(a: PostedAnnouncement, v: Viewer): PostedAnnouncement {
+  return { ...a, content: withSignedImageLinks(a.content, key => announcementFileLink(key, v.id, { ttlMs: EMBED_LINK_TTL_MS })) };
+}
+
 /** Announcements addressed to the signed-in user, and the ones they posted. */
 export async function listAnnouncementsAction(auth: Auth): Promise<Result<{ received: PostedAnnouncement[]; sent: PostedAnnouncement[] }>> {
   const v = await getViewer(auth.token, auth.local);
@@ -122,8 +129,8 @@ export async function listAnnouncementsAction(auth: Auth): Promise<Result<{ rece
     return {
       success: true,
       data: {
-        received: localStore.filter(a => isRecipient(a, v)).sort(byNewest),
-        sent: localStore.filter(a => a.senderId === v.id).sort(byNewest),
+        received: localStore.filter(a => isRecipient(a, v)).sort(byNewest).map(a => forViewer(a, v)),
+        sent: localStore.filter(a => a.senderId === v.id).sort(byNewest).map(a => forViewer(a, v)),
       },
     };
   }
@@ -146,8 +153,8 @@ export async function listAnnouncementsAction(auth: Auth): Promise<Result<{ rece
   return {
     success: true,
     data: {
-      received: (received.data || []).map(rowToAnnouncement).filter((a: PostedAnnouncement) => isRecipient(a, v)),
-      sent: (sent.data || []).map(rowToAnnouncement),
+      received: (received.data || []).map(rowToAnnouncement).filter((a: PostedAnnouncement) => isRecipient(a, v)).map((a: PostedAnnouncement) => forViewer(a, v)),
+      sent: (sent.data || []).map(rowToAnnouncement).map((a: PostedAnnouncement) => forViewer(a, v)),
     },
   };
 }
@@ -268,4 +275,28 @@ export async function deleteAnnouncementAction(auth: Auth, id: string): Promise<
   localStore.splice(idx, 1);
   await removeNotifications(`announcement:${id}`);
   return { success: true, data: null };
+}
+
+/**
+ * A short-lived link to one attachment (or embedded image) of an announcement, for its sender
+ * or one of its recipients only.
+ */
+export async function getAnnouncementFileLinkAction(auth: Auth, announcementId: string, key: string): Promise<Result<{ url: string }>> {
+  const v = await getViewer(auth?.token, auth?.local);
+  if (!v) return { success: false, error: NOT_SIGNED_IN };
+  const notFound = { success: false as const, error: 'File not found, or you do not have access to it.' };
+  if (!announcementId || !isValidKey(String(key || ''))) return notFound;
+
+  let a: PostedAnnouncement | undefined;
+  const supabase = db();
+  if (supabase) {
+    const { data } = await supabase.from('announcements').select('*').eq('id', announcementId).maybeSingle();
+    a = data ? rowToAnnouncement(data) : undefined;
+  } else {
+    a = localStore.find(x => x.id === announcementId);
+  }
+  if (!a || (a.senderId !== v.id && !isRecipient(a, v))) return notFound;
+  const file = a.attachments.find(f => f.key === key);
+  if (!file && !embeddedImageKeys(a.content).includes(key)) return notFound;
+  return { success: true, data: { url: announcementFileLink(key, v.id, { name: file?.name }) } };
 }

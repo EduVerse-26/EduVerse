@@ -10,6 +10,7 @@ import { createAdminClient, isSupabaseConfigured } from '@eduverse/api';
 import { mockAssignments, mockStudents, mockFaculty } from '@eduverse/api/src/mock-data';
 import type { Assignment, Submission } from '@eduverse/types';
 import { getViewer, isStaff, visibleToStudent, normalizeSections, type Viewer } from './server-viewer';
+import { r2FileLink } from './file-token';
 import type { Auth } from './assessments-actions';
 import { notifyTargetStudents, notifyUsers, removeNotifications } from './notification-store';
 
@@ -45,7 +46,8 @@ function canManage(v: Viewer, a: Assignment) {
   return v.role === 'hod' && (!a.departmentId || a.departmentId === v.departmentId);
 }
 
-const fileUrl = (key?: string) => (key ? `/api/resources/file?key=${encodeURIComponent(key)}` : undefined);
+// Files are opened with getAssignmentFileLinkAction (signed, short-lived links), never a fixed URL.
+const fileUrl = (_key?: string): string | undefined => undefined;
 
 function rowToAssignment(r: any, counts?: { total: number; evaluated: number }): Assignment {
   return {
@@ -153,6 +155,11 @@ export async function saveAssignmentAction(auth: Auth, input: Assignment): Promi
   if (input.id) {
     existing = await loadAssignment(input.id);
     if (!existing || !canManage(v!, existing)) return { success: false, error: 'Assignment not found' };
+  }
+  // The reference file must be one this user uploaded (or the one already attached)
+  if (input.referenceFileKey && input.referenceFileKey !== existing?.referenceFileKey
+      && !input.referenceFileKey.startsWith(`assignments/${v!.id}/`)) {
+    return { success: false, error: 'Invalid reference file. Please attach it again.' };
   }
 
   const row = {
@@ -305,4 +312,47 @@ export async function submitAssignmentAction(auth: Auth, input: {
   else mockSubs.push(sub);
   await notifyFaculty();
   return { success: true, data: sub };
+}
+
+/**
+ * A short-lived link to an assignment file: a faculty reference file (its managers, and the
+ * students it is published to) or a student's submitted file (that student and the
+ * assignment's managers). Anyone may also open a file they uploaded themselves.
+ */
+export async function getAssignmentFileLinkAction(
+  auth: Auth,
+  key: string,
+  opts: { download?: boolean } = {},
+): Promise<Result<{ url: string }>> {
+  const v = await getViewer(auth?.token, auth?.local);
+  if (!v) return { success: false, error: NOT_SIGNED_IN };
+  key = String(key || '');
+  const notFound = { success: false as const, error: 'File not found, or you do not have access to it.' };
+  if (!key.startsWith('assignments/')) return notFound;
+
+  let allowed = key.startsWith(`assignments/${v.id}/`);
+  let name: string | undefined;
+  const supabase = db();
+
+  if (!allowed) {
+    const subs: Submission[] = supabase
+      ? ((await supabase.from('assignment_submissions').select('*').eq('file_key', key)).data || []).map(rowToSubmission)
+      : mockSubs.filter(s => s.fileKey === key);
+    for (const sub of subs) {
+      if (sub.studentId === v.id) { allowed = true; name = sub.fileName; break; }
+      const a = await loadAssignment(sub.assignmentId);
+      if (a && canManage(v, a)) { allowed = true; name = sub.fileName; break; }
+    }
+  }
+  if (!allowed) {
+    const refs: Assignment[] = supabase
+      ? ((await supabase.from('assignments').select('*').eq('reference_file_key', key)).data || []).map((r: any) => rowToAssignment(r))
+      : mockAssignments.filter(a => a.referenceFileKey === key);
+    for (const a of refs) {
+      const ok = v.role === 'student' ? a.isPublished !== false && visibleToStudent(a, v) : canManage(v, a);
+      if (ok) { allowed = true; name = a.referenceFileName; break; }
+    }
+  }
+  if (!allowed) return notFound;
+  return { success: true, data: { url: r2FileLink(key, v.id, opts.download ? 'download' : 'inline', name) } };
 }

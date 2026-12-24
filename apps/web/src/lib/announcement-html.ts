@@ -21,7 +21,11 @@ const OPTIONS: sanitizeHtml.IOptions = {
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** Signed-link tokens are added per viewer when announcements are read; they are never stored. */
+const IMAGE_LINK_TOKEN = /(\/api\/announcements\/file\?key=[\w.%-]+)(?:&amp;|&)t=[\w.%-]*/g;
+
 export function sanitizeAnnouncementHtml(raw: string): string {
+  raw = String(raw || '').replace(IMAGE_LINK_TOKEN, '$1');
   // Older announcements are plain text: keep their line breaks
   const html = /<[a-z][\s\S]*>/i.test(raw) ? raw : `<p>${escapeHtml(raw).replace(/\r?\n/g, '<br>')}</p>`;
   return sanitizeHtml(html, OPTIONS);
@@ -33,6 +37,15 @@ export function announcementPlainText(html: string): string {
   return sanitizeHtml(spaced, { allowedTags: [], allowedAttributes: {} })
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Gives each embedded image of sanitized HTML a signed link for one viewer.
+ * `link` builds the URL for a storage key.
+ */
+export function withSignedImageLinks(html: string, link: (key: string) => string): string {
+  return html.replace(/(<img\b[^>]*\bsrc=")\/api\/announcements\/file\?key=([\w.%-]+)"/g,
+    (_m, start, encodedKey) => `${start}${link(decodeURIComponent(encodedKey)).replace(/&/g, '&amp;')}"`);
 }
 
 /** Storage keys of images embedded in the message. */

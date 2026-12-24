@@ -5,6 +5,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { listResources, deleteResource } from '@eduverse/api';
 import { getFacultyTeachingOptionsAction } from '@/lib/assessments-actions';
 import { useServerAuth } from '@/lib/use-server-auth';
+import { getResourceFileLinkAction } from '@/lib/file-link-actions';
+import { openFileLink } from '@/lib/open-file-link';
 import { audienceLabel, YEAR_LABELS } from '@/lib/resource-audience';
 import { Users } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card';
@@ -111,8 +113,7 @@ export default function ResourcesPage() {
 
   const handleOpen = (resource: any) => {
     if (resource.fileKey) {
-      const openUrl = `/api/resources/file?key=${encodeURIComponent(resource.fileKey)}`;
-      window.open(openUrl, '_blank', 'noopener,noreferrer');
+      openFileLink(() => getResourceFileLinkAction(serverAuth, resource.id));
     } else if (resource.fileUrl) {
       window.open(resource.fileUrl, '_blank', 'noopener,noreferrer');
     } else {
@@ -122,15 +123,9 @@ export default function ResourcesPage() {
 
   const handleDownload = (resource: any) => {
     if (resource.fileKey) {
-      // Use our secure download streaming route
-      const downloadUrl = `/api/resources/download?key=${encodeURIComponent(resource.fileKey)}&filename=${encodeURIComponent(resource.fileName || 'document')}`;
-      const link = document.createElement('a');
-      link.href = downloadUrl;
-      link.download = resource.fileName || 'document';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      toast.success(`Starting download: ${resource.fileName || resource.title}`);
+      // Short-lived signed link, issued after the server checks this user may see the resource
+      openFileLink(() => getResourceFileLinkAction(serverAuth, resource.id, { download: true }), 'download')
+        .then(ok => { if (ok) toast.success(`Starting download: ${resource.fileName || resource.title}`); });
     } else if (resource.fileUrl) {
       window.open(resource.fileUrl, '_blank');
     } else {

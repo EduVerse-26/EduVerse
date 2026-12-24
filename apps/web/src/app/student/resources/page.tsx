@@ -10,10 +10,14 @@ import { Button } from '@/components/ui/button';
 import { formatFileSize, formatDate, getFileIcon } from '@eduverse/utils';
 import { useMemo, useState } from 'react';
 import { YEAR_LABELS } from '@/lib/resource-audience';
+import { useServerAuth } from '@/lib/use-server-auth';
+import { getResourceFileLinkAction } from '@/lib/file-link-actions';
+import { openFileLink } from '@/lib/open-file-link';
 
 export default function StudentResourcesPage() {
   const [selectedCourse, setSelectedCourse] = useState<string>('all');
   // The server returns only resources shared with this student's own year & section
+  const { auth } = useServerAuth();
   const { data, isLoading } = useQuery({ queryKey: ['studentResources'], queryFn: () => listResources(), refetchOnMount: 'always' });
   const resources = data?.data;
   const viewer = data?.viewer;
@@ -100,7 +104,7 @@ export default function StudentResourcesPage() {
                       <h3
                         onClick={() => {
                           if (resource.fileKey) {
-                            window.open(`/api/resources/file?key=${encodeURIComponent(resource.fileKey)}`, '_blank', 'noopener,noreferrer');
+                            openFileLink(() => getResourceFileLinkAction(auth, resource.id));
                           } else if (resource.fileUrl) {
                             window.open(resource.fileUrl, '_blank', 'noopener,noreferrer');
                           }
@@ -146,7 +150,7 @@ export default function StudentResourcesPage() {
                     <Button
                       onClick={() => {
                         if (resource.fileKey) {
-                          window.open(`/api/resources/file?key=${encodeURIComponent(resource.fileKey)}`, '_blank', 'noopener,noreferrer');
+                          openFileLink(() => getResourceFileLinkAction(auth, resource.id));
                         } else if (resource.fileUrl) {
                           window.open(resource.fileUrl, '_blank', 'noopener,noreferrer');
                         }
@@ -163,13 +167,7 @@ export default function StudentResourcesPage() {
                     <Button
                       onClick={() => {
                         if (resource.fileKey) {
-                          const downloadUrl = `/api/resources/download?key=${encodeURIComponent(resource.fileKey)}&filename=${encodeURIComponent(resource.fileName || 'material')}`;
-                          const link = document.createElement('a');
-                          link.href = downloadUrl;
-                          link.download = resource.fileName || 'material';
-                          document.body.appendChild(link);
-                          link.click();
-                          document.body.removeChild(link);
+                          openFileLink(() => getResourceFileLinkAction(auth, resource.id, { download: true }), 'download');
                         } else if (resource.fileUrl) {
                           window.open(resource.fileUrl, '_blank');
                         }

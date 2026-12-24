@@ -1,14 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getFileFromR2, getR2FileUrl } from '@/lib/r2';
+import { verifyFileToken, LINK_EXPIRED } from '@/lib/file-token';
 
+/** GET /api/resources/download?key=...&t=<signed link token>: downloads a resource or assignment file. */
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const key = searchParams.get('key');
-  const filename = searchParams.get('filename') || key?.split('/').pop() || 'download';
 
   if (!key) {
     return NextResponse.json({ error: 'File key is required' }, { status: 400 });
   }
+  // Only a signed link issued after an access check downloads a file; knowing the key is not enough.
+  const link = verifyFileToken(searchParams.get('t'), 'r2', key);
+  if (!link) return NextResponse.json({ error: LINK_EXPIRED }, { status: 403 });
+  const filename = (link.n || key.split('/').pop() || 'download').replace(/[\r\n"]/g, '');
 
   try {
     // Fast path: download straight from Cloudflare instead of streaming the file through here

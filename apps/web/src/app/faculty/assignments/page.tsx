@@ -22,12 +22,14 @@ import {
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth-context';
 import { useServerAuth } from '@/lib/use-server-auth';
-import { getFacultyTeachingOptionsAction, type TeachingOption } from '@/lib/assessments-actions';
+import { getFacultyTeachingOptionsAction, type TeachingOption, type Auth } from '@/lib/assessments-actions';
 import {
   listAssignmentsAction, saveAssignmentAction, deleteAssignmentAction,
   getAssignmentSubmissionsAction, gradeSubmissionAction,
+  getAssignmentFileLinkAction,
 } from '@/lib/assignment-actions';
 import { uploadAssignmentFile } from '@/lib/upload-assignment-file';
+import { openFileLink } from '@/lib/open-file-link';
 import {
   CourseAudienceFields, AudienceBadge, ConfirmDialog, StatTile, fieldLabel, textareaCls,
   toLocalInput, fromLocalInput, formatWhen,
@@ -43,9 +45,9 @@ function blankAssignment(): Assignment {
   };
 }
 
-const openFile = (key?: string, url?: string) => {
-  const href = key ? `/api/resources/file?key=${encodeURIComponent(key)}` : url;
-  if (href) window.open(href, '_blank', 'noopener,noreferrer');
+const openFile = (auth: Auth, key?: string, url?: string) => {
+  if (key) openFileLink(() => getAssignmentFileLinkAction(auth, key));
+  else if (url) window.open(url, '_blank', 'noopener,noreferrer');
 };
 
 // ============================================================
@@ -203,7 +205,7 @@ function GradeRow({ sub, maxMarks, onGraded }: { sub: Submission; maxMarks: numb
         <div className="mt-3 space-y-2.5 rounded-xl bg-muted/30 p-3">
           {sub.textContent && <p className="text-xs whitespace-pre-wrap bg-background rounded-lg border border-border/60 p-2.5 max-h-48 overflow-y-auto">{sub.textContent}</p>}
           {sub.fileKey && (
-            <Button variant="outline" size="sm" className="h-7 text-[11px] gap-1.5" onClick={() => openFile(sub.fileKey)}>
+            <Button variant="outline" size="sm" className="h-7 text-[11px] gap-1.5" onClick={() => openFile(auth, sub.fileKey)}>
               <Download className="w-3.5 h-3.5" /> {sub.fileName || 'Open file'}
             </Button>
           )}
@@ -417,7 +419,7 @@ function AssignmentsPageInner() {
                   <div className="flex items-center gap-2"><Award className="w-3.5 h-3.5 text-primary" /> {a.maxMarks} marks</div>
                   <div className="flex items-center gap-2"><Users className="w-3.5 h-3.5 text-primary" /> {a.totalSubmissions} submitted • {a.evaluatedCount} graded</div>
                   {a.referenceFileName && (
-                    <button type="button" onClick={() => openFile(a.referenceFileKey, a.referenceFileUrl)} className="flex items-center gap-2 hover:text-foreground">
+                    <button type="button" onClick={() => openFile(auth, a.referenceFileKey, a.referenceFileUrl)} className="flex items-center gap-2 hover:text-foreground">
                       <Paperclip className="w-3.5 h-3.5 text-primary" /> <span className="truncate">{a.referenceFileName}</span>
                     </button>
                   )}

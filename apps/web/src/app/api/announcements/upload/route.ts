@@ -4,6 +4,7 @@ import { canPostAnnouncements } from '@/lib/announcement-rules';
 import {
   ATTACHMENT_TYPES, IMAGE_TYPES, MAX_ATTACHMENT_BYTES, MAX_IMAGE_BYTES, extensionOf, saveAnnouncementFile,
 } from '@/lib/announcement-storage';
+import { announcementFileLink, EMBED_LINK_TTL_MS } from '@/lib/file-token';
 
 /**
  * POST /api/announcements/upload (multipart: file, kind=image|attachment)
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
     const key = await saveAnnouncementFile(viewer.id, ext, Buffer.from(await file.arrayBuffer()));
     return NextResponse.json({
       success: true,
-      data: { key, name: file.name.slice(0, 200), size: file.size, url: `/api/announcements/file?key=${encodeURIComponent(key)}` },
+      data: { key, name: file.name.slice(0, 200), size: file.size, url: announcementFileLink(key, viewer.id, { ttlMs: EMBED_LINK_TTL_MS }) },
     });
   } catch (err: any) {
     console.error('[announcements] Upload failed:', err);

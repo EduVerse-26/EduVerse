@@ -14,7 +14,9 @@ import { FileText, Clock, Upload, User, Award, Paperclip, CheckCircle2, AlertCir
 import { getTimeRemaining } from '@eduverse/utils';
 import { toast } from 'sonner';
 import { useServerAuth } from '@/lib/use-server-auth';
-import { listAssignmentsAction, submitAssignmentAction, type StudentAssignment } from '@/lib/assignment-actions';
+import { listAssignmentsAction, submitAssignmentAction, getAssignmentFileLinkAction, type StudentAssignment } from '@/lib/assignment-actions';
+import { openFileLink } from '@/lib/open-file-link';
+import type { Auth } from '@/lib/assessments-actions';
 import { uploadAssignmentFile } from '@/lib/upload-assignment-file';
 import { formatWhen, textareaCls } from '@/components/assessments/shared';
 
@@ -32,7 +34,7 @@ function statusOf(a: StudentAssignment) {
   return { key: 'pending' as const, label: 'Pending', tone: 'secondary' as const };
 }
 
-const openFile = (key?: string) => { if (key) window.open(`/api/resources/file?key=${encodeURIComponent(key)}`, '_blank', 'noopener,noreferrer'); };
+const openFile = (auth: Auth, key?: string) => { if (key) openFileLink(() => getAssignmentFileLinkAction(auth, key)); };
 
 function SubmitDialog({ assignment, onClose, onDone }: { assignment: StudentAssignment; onClose: () => void; onDone: () => void }) {
   const { auth } = useServerAuth();
@@ -189,7 +191,7 @@ export default function StudentAssignmentsPage() {
                           <Clock className="w-3 h-3" />{formatWhen(a.deadline)}{!sub && !remaining.isOverdue ? ` • ${remaining.text}` : ''}
                         </span>
                         {a.referenceFileKey && (
-                          <button type="button" onClick={() => openFile(a.referenceFileKey)} className="flex items-center gap-1 text-primary hover:underline">
+                          <button type="button" onClick={() => openFile(auth, a.referenceFileKey)} className="flex items-center gap-1 text-primary hover:underline">
                             <Paperclip className="w-3 h-3" />{a.referenceFileName || 'Reference file'}
                           </button>
                         )}
@@ -207,7 +209,7 @@ export default function StudentAssignmentsPage() {
                       <p className="flex items-center gap-1.5 text-muted-foreground">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Submitted {formatWhen(sub.submittedAt)}
                         {sub.fileKey && (
-                          <button type="button" onClick={() => openFile(sub.fileKey)} className="ml-2 text-primary hover:underline flex items-center gap-1">
+                          <button type="button" onClick={() => openFile(auth, sub.fileKey)} className="ml-2 text-primary hover:underline flex items-center gap-1">
                             <Paperclip className="w-3 h-3" />{sub.fileName}
                           </button>
                         )}
