@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { NotificationsBell } from '@/components/notifications-bell';
+import { GlobalSearch, type SearchAction } from '@/components/global-search';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -29,6 +30,8 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   Calendar, BarChart3, Megaphone, ClipboardCheck, FolderOpen, FileText,
   HelpCircle, Code2, ClipboardList, MessageCircle, TrendingUp, Bell, Settings, Video,
 };
+
+const iconFor = (name: string) => iconMap[name] || LayoutDashboard;
 
 function NavIcon({ name, className }: { name: string; className?: string }) {
   const Icon = iconMap[name] || LayoutDashboard;
@@ -89,6 +92,16 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
       default: return [];
     }
   })();
+
+  const searchActions: SearchAction[] = [
+    { label: 'My Profile', hint: 'Account', icon: UserCircle, keywords: 'profile phone details', run: () => router.push(`/${viewRole}/profile`) },
+    { label: 'Change Password', hint: 'Account', icon: Settings, keywords: 'password security reset', run: () => router.push(`/${user?.role}/change-password`) },
+    ...(user?.role === 'hod'
+      ? [{ label: isHodAsFaculty ? 'Switch to HOD' : 'Switch to Faculty', hint: 'Action', icon: ArrowLeftRight, keywords: 'switch role faculty hod teach', run: () => router.push(isHodAsFaculty ? '/hod' : '/faculty') }]
+      : []),
+    { label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', hint: 'Action', icon: theme === 'dark' ? Sun : Moon, keywords: 'theme dark light mode', run: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
+    { label: 'Sign Out', hint: 'Action', icon: LogOut, keywords: 'logout log out exit', run: () => { logout(); } },
+  ];
 
   const roleLabel = isHodAsFaculty
     ? { label: 'Faculty (HOD)' }
@@ -265,12 +278,8 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Search Bar */}
-            <div className="hidden md:flex items-center gap-2 px-4 h-10 rounded-full bg-background shadow-inset text-sm text-muted-foreground min-w-[240px]">
-              <Search className="w-3.5 h-3.5" />
-              <span className="text-xs">Search projects, courses...</span>
-              <kbd className="ml-auto text-[10px] bg-card px-1.5 py-0.5 rounded-md shadow-raised-sm font-mono">⌘K</kbd>
-            </div>
+            {/* Search: pages and actions of this dashboard (⌘K / Ctrl+K) */}
+            <GlobalSearch navItems={navItems} iconFor={iconFor} actions={searchActions} />
 
             {/* Notifications */}
             <NotificationsBell />

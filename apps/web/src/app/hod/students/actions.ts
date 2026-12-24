@@ -156,7 +156,7 @@ export async function getStudentsAction(departmentId: string) {
     return data.map((p: any) => ({
       id: p.id,
       userId: p.id,
-      name: p.full_name,
+      name: p.full_name || "Unnamed student",
       email: p.email,
       phone: p.phone || '',
       role: p.role,

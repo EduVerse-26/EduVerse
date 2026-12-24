@@ -34,6 +34,7 @@ import { useAuth } from '@/lib/auth-context';
 import { getHodCoursesAction, getCourseAllocationsAction } from '../courses/actions';
 import { getFacultyAction } from '../faculty/actions';
 import { findFacultyByIdAction } from './actions';
+import { getDepartmentSectionsAction } from '@/lib/resource-audience-actions';
 
 // ============================================================
 // Configuration: Year Definitions with Configurable Time Slots
@@ -1258,15 +1259,23 @@ export default function TimetablePage() {
     },
     enabled: ready,
   });
+  // Sections come from the students actually enrolled in each year of this department
+  const { data: deptSections } = useQuery({
+    queryKey: ['deptSections', departmentId],
+    queryFn: () => getDepartmentSectionsAction(departmentId),
+    enabled: !!departmentId,
+  });
   // A year in the shared group without its own saved timings uses the group's saved timings
-  const yearConfigs = useMemo(() => YEAR_CONFIGS.map(yc => {
+  const yearConfigs = useMemo(() => YEAR_CONFIGS.map(base => {
+    const fromStudents = deptSections?.[base.yearNumber];
+    const yc = fromStudents?.length ? { ...base, sections: fromStudents } : base;
     const own = periodTimes?.[yc.yearNumber];
     const fromGroup = SHARED_TIMING_YEARS.includes(yc.yearNumber)
       ? [...SHARED_TIMING_YEARS].reverse().map(y => periodTimes?.[y]).find(p => p?.length)
       : undefined;
     const times = own?.length ? own : fromGroup;
     return times?.length ? { ...yc, timeSlots: times } : yc;
-  }), [periodTimes]);
+  }), [periodTimes, deptSections]);
 
   const yearConfig = yearConfigs[selectedYear];
   const { batch, sections } = yearConfig;

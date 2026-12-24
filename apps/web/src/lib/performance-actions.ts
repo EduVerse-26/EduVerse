@@ -10,10 +10,15 @@ import { createAdminClient, isSupabaseConfigured } from '@eduverse/api';
 import { getViewer, type Viewer } from './server-viewer';
 import type { Auth } from './assessments-actions';
 import { percent } from './attendance-rules';
+import { computeInternal, validateEntry, ENTRY_FIELDS, type InternalMarks, type MarkEntry } from './internal-marks-rules';
 
 type Result<T> = { success: true; data: T } | { success: false; error: string };
 const NOT_SIGNED_IN = 'Your session has expired. Please log in again.';
-const MARKS_MIGRATION = 'The internal marks table is missing. Run packages/api/src/migrations/RUN_ALL_assessments.sql in the Supabase SQL editor.';
+const MARKS_MIGRATION = 'The marks table needs updating. Run packages/api/src/migrations/update_internal_marks_scheme.sql in the Supabase SQL editor.';
+const MARKS_COLUMNS = 'mid1, mid2, assignment1, assignment2, pedagogy';
+const isMarksSchemaError = (e: any) => !!e && /internal_marks|mid1|mid2|assignment1|assignment2|pedagogy|PGRST205|PGRST204|42P01|42703/i.test(`${e.code} ${e.message}`);
+const num = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
+const toEntry = (m: any): MarkEntry => Object.fromEntries(ENTRY_FIELDS.map(f => [f, num(m?.[f])])) as MarkEntry;
 
 function db() { return isSupabaseConfigured() ? createAdminClient() : null; }
 async function rows<T = any>(q: PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
@@ -33,7 +38,7 @@ const monthLabel = (ym: string) => new Date(`${ym}-15T12:00:00Z`).toLocaleDateSt
 // Core: everything graded or marked for a set of students
 // ------------------------------------------------------------
 
-interface CourseBucket { held: number; present: number; assignment: number[]; quiz: number[]; coding: number[]; internal: number | null }
+interface CourseBucket { held: number; present: number; assignment: number[]; quiz: number[]; coding: number[]; marks: MarkEntry | null }
 interface StudentData {
   courses: Map<string, CourseBucket>;
   /** Dated results for trend charts. */
@@ -48,7 +53,7 @@ async function collect(supabase: any, studentIds: string[]): Promise<{ data: Map
   const get = (sid: string) => { let d = data.get(sid); if (!d) { d = { courses: new Map(), scores: [], attendance: [] }; data.set(sid, d); } return d; };
   const bucket = (sid: string, courseKey: string) => {
     const d = get(sid); let b = d.courses.get(courseKey);
-    if (!b) { b = { held: 0, present: 0, assignment: [], quiz: [], coding: [], internal: null }; d.courses.set(courseKey, b); }
+    if (!b) { b = { held: 0, present: 0, assignment: [], quiz: [], coding: [], marks: null }; d.courses.set(courseKey, b); }
     return b;
   };
   const note = (key: string, code?: string | null, name?: string | null) => { if (!courseInfo.has(key) && (code || name)) courseInfo.set(key, { code: code || '', name: name || code || 'Course' }); };
@@ -117,13 +122,13 @@ async function collect(supabase: any, studentIds: string[]): Promise<{ data: Map
     get(sid).scores.push({ at: v.at, pct });
   }
 
-  // Internal marks (out of 50)
-  const marks = await inChunks<any>(studentIds, c => supabase.from('internal_marks').select('student_id, course_id, course_code, course_name, midterm, assignment, quiz').in('student_id', c));
+  // Internal marks entered by faculty (the out-of-40 totals are calculated from these and attendance)
+  const marks = await inChunks<any>(studentIds, c => supabase.from('internal_marks').select(`student_id, course_id, course_code, course_name, ${MARKS_COLUMNS}`).in('student_id', c));
   for (const m of marks) {
-    const parts = [m.midterm, m.assignment, m.quiz].filter(x => x !== null && x !== undefined).map(Number);
-    if (!parts.length) continue;
+    const entry = toEntry(m);
+    if (ENTRY_FIELDS.every(f => entry[f] === null)) continue;
     note(m.course_id, m.course_code, m.course_name);
-    bucket(m.student_id, m.course_id).internal = parts.reduce((a, b) => a + b, 0);
+    bucket(m.student_id, m.course_id).marks = entry;
   }
 
   // Fill in names for courses only known by id
@@ -154,7 +159,8 @@ export interface SubjectRow {
   courseKey: string; courseCode: string; courseName: string;
   attendance: number | null; held: number;
   assignmentAvg: number | null; quizAvg: number | null; codingAvg: number | null;
-  internal: number | null;        // out of 50
+  /** Internal marks out of 40 (Mid 20 + Assignment 10 + Pedagogy 5 + Attendance 5); null when nothing is entered. */
+  internal: InternalMarks | null;
   overall: number | null;         // average of all graded items for the course
 }
 
@@ -176,7 +182,7 @@ function subjectRows(d: StudentData | undefined, courseInfo: Map<string, CourseI
       courseKey: key, courseCode: info.code, courseName: info.name,
       attendance: b.held ? percent(b.present, b.held) : null, held: b.held,
       assignmentAvg: avg(b.assignment), quizAvg: avg(b.quiz), codingAvg: avg(b.coding),
-      internal: b.internal, overall: avg([...b.assignment, ...b.quiz, ...b.coding]),
+      internal: b.marks ? computeInternal(b.marks, { held: b.held, present: b.present }) : null, overall: avg([...b.assignment, ...b.quiz, ...b.coding]),
     };
   }).sort((a, b) => (a.courseCode || a.courseName).localeCompare(b.courseCode || b.courseName));
 }
@@ -281,14 +287,10 @@ export async function getClassPerformanceAction(auth: Auth, filter: { academicYe
 // Faculty: internal marks
 // ------------------------------------------------------------
 
-export interface MarksRow {
+export interface MarksRow extends MarkEntry {
   studentId: string; name: string; rollNumber: string;
-  midterm: number | null;    // out of 30
-  assignment: number | null; // out of 10
-  quiz: number | null;       // out of 10
-  /** Suggested from this course's graded assignments / quizzes, scaled to 10. */
-  suggestedAssignment: number | null;
-  suggestedQuiz: number | null;
+  /** Classes held and attended in this course, for the attendance marks. */
+  held: number; present: number;
   updatedAt: string | null;
 }
 
@@ -313,10 +315,9 @@ export async function getMarksheetAction(auth: Auth, cls: { courseId: string; ac
   if (v.departmentId) q = q.eq('department_id', v.departmentId);
   const students = (await rows<any>(q)).sort((a, b) => (a.roll_number || a.full_name || '').localeCompare(b.roll_number || b.full_name || '', undefined, { numeric: true }));
 
-  const { data: saved, error } = await supabase.from('internal_marks').select('student_id, midterm, assignment, quiz, updated_at').eq('course_id', cls.courseId);
-  const tableMissing = !!error && /internal_marks|PGRST205|42P01/i.test(`${error.code} ${error.message}`);
-  const { data } = await collect(supabase, students.map(s => s.id));
-  const toTen = (a: number[]) => { const m = avg(a); return m === null ? null : Math.round(m) / 10; };
+  const { data: saved, error } = await supabase.from('internal_marks').select(`student_id, ${MARKS_COLUMNS}, updated_at`).eq('course_id', cls.courseId);
+  const tableMissing = isMarksSchemaError(error);
+  const attendance = await classAttendance(supabase, cls.courseId, students.map(s => s.id));
 
   return {
     success: true,
@@ -324,11 +325,10 @@ export async function getMarksheetAction(auth: Auth, cls: { courseId: string; ac
       tableMissing,
       rows: students.map(s => {
         const m = (saved || []).find((x: any) => x.student_id === s.id);
-        const b = data.get(s.id)?.courses.get(cls.courseId);
+        const a = attendance.get(s.id) || { held: 0, present: 0 };
         return {
           studentId: s.id, name: s.full_name || 'Student', rollNumber: s.roll_number || '',
-          midterm: m?.midterm ?? null, assignment: m?.assignment ?? null, quiz: m?.quiz ?? null,
-          suggestedAssignment: b ? toTen(b.assignment) : null, suggestedQuiz: b ? toTen(b.quiz) : null,
+          ...toEntry(m), held: a.held, present: a.present,
           updatedAt: m?.updated_at ?? null,
         };
       }),
@@ -339,7 +339,7 @@ export async function getMarksheetAction(auth: Auth, cls: { courseId: string; ac
 export async function saveMarksheetAction(
   auth: Auth,
   cls: { courseId: string; courseCode: string; courseName: string; academicYear: number; section: string },
-  marks: { studentId: string; midterm: number | null; assignment: number | null; quiz: number | null }[],
+  marks: ({ studentId: string } & MarkEntry)[],
 ): Promise<Result<{ saved: number }>> {
   const v = await getViewer(auth.token, auth.local);
   if (!v) return { success: false, error: NOT_SIGNED_IN };
@@ -347,10 +347,9 @@ export async function saveMarksheetAction(
   if (!supabase) return { success: false, error: 'Marks need the database to be configured.' };
   if (!(await canMark(supabase, v, cls.courseId, cls.academicYear, cls.section))) return { success: false, error: 'You do not teach this class.' };
 
-  const limits = { midterm: 30, assignment: 10, quiz: 10 } as const;
-  for (const m of marks) for (const k of ['midterm', 'assignment', 'quiz'] as const) {
-    const val = m[k];
-    if (val !== null && (!Number.isFinite(val) || val < 0 || val > limits[k])) return { success: false, error: `${k === 'midterm' ? 'Midterm' : k === 'assignment' ? 'Assignment' : 'Quiz'} marks must be between 0 and ${limits[k]}.` };
+  for (const m of marks) {
+    const err = validateEntry(m);
+    if (err) return { success: false, error: err };
   }
 
   let q = supabase.from('profiles').select('id, full_name, roll_number').eq('role', 'student').eq('academic_year', cls.academicYear).ilike('section', cls.section);
@@ -362,10 +361,27 @@ export async function saveMarksheetAction(
     course_id: cls.courseId, course_code: cls.courseCode || null, course_name: cls.courseName || null, department_id: v.departmentId || null,
     academic_year: cls.academicYear, section: cls.section.toUpperCase(), student_id: m.studentId,
     student_name: roster.get(m.studentId).full_name || null, roll_number: roster.get(m.studentId).roll_number || null,
-    midterm: m.midterm, assignment: m.assignment, quiz: m.quiz, updated_by: v.id, updated_by_name: v.name, updated_at: now,
+    ...Object.fromEntries(ENTRY_FIELDS.map(f => [f, m[f] ?? null])), updated_by: v.id, updated_by_name: v.name, updated_at: now,
   }));
   if (!payload.length) return { success: true, data: { saved: 0 } };
   const { error } = await supabase.from('internal_marks').upsert(payload, { onConflict: 'course_id,student_id' });
-  if (error) return { success: false, error: /internal_marks|PGRST205|42P01/i.test(`${error.code} ${error.message}`) ? MARKS_MIGRATION : error.message };
+  if (error) return { success: false, error: isMarksSchemaError(error) ? MARKS_MIGRATION : error.message };
   return { success: true, data: { saved: payload.length } };
+}
+
+/** Classes held and attended per student in one course (for the attendance marks). */
+async function classAttendance(supabase: any, courseId: string, studentIds: string[]): Promise<Map<string, { held: number; present: number }>> {
+  const out = new Map<string, { held: number; present: number }>();
+  if (!studentIds.length) return out;
+  const sessions = await rows<any>(supabase.from('attendance_sessions').select('id').eq('course_id', courseId));
+  if (!sessions.length) return out;
+  const ids = new Set(studentIds);
+  const records = await inChunks<any>(sessions.map(s => s.id), c => supabase.from('attendance_records').select('student_id, status').in('session_id', c));
+  for (const r of records) {
+    if (!ids.has(r.student_id)) continue;
+    const a = out.get(r.student_id) || { held: 0, present: 0 };
+    a.held++; if (r.status === 'present') a.present++;
+    out.set(r.student_id, a);
+  }
+  return out;
 }

@@ -171,7 +171,7 @@ export async function getFacultyAction(departmentId: string) {
       return profiles.map((p: any) => ({
         id: p.id,
         userId: p.id,
-        name: p.full_name,
+        name: p.full_name || "Unnamed faculty",
         email: p.email,
         phone: p.phone || '',
         departmentId: p.department_id,
