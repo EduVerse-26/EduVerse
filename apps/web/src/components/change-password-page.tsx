@@ -68,7 +68,7 @@ export function ChangePasswordPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
+    <div className="min-h-screen min-h-dvh flex items-center justify-center bg-muted/30 p-4 safe-top safe-bottom">
       <Card className="w-full max-w-md shadow-lg border-border/60">
         <CardHeader className="space-y-2 text-center pb-6">
           <div className="mx-auto w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mb-2">

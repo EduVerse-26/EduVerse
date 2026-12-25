@@ -13,6 +13,7 @@ import { YEAR_LABELS } from '@/lib/resource-audience';
 import { useServerAuth } from '@/lib/use-server-auth';
 import { getResourceFileLinkAction } from '@/lib/file-link-actions';
 import { openFileLink } from '@/lib/open-file-link';
+import { openExternalUrl } from '@/lib/native';
 
 export default function StudentResourcesPage() {
   const [selectedCourse, setSelectedCourse] = useState<string>('all');
@@ -106,7 +107,7 @@ export default function StudentResourcesPage() {
                           if (resource.fileKey) {
                             openFileLink(() => getResourceFileLinkAction(auth, resource.id));
                           } else if (resource.fileUrl) {
-                            window.open(resource.fileUrl, '_blank', 'noopener,noreferrer');
+                            openExternalUrl(resource.fileUrl);
                           }
                         }}
                         className="font-semibold text-sm text-foreground truncate hover:text-primary transition-colors cursor-pointer flex items-center gap-1.5"
@@ -152,7 +153,7 @@ export default function StudentResourcesPage() {
                         if (resource.fileKey) {
                           openFileLink(() => getResourceFileLinkAction(auth, resource.id));
                         } else if (resource.fileUrl) {
-                          window.open(resource.fileUrl, '_blank', 'noopener,noreferrer');
+                          openExternalUrl(resource.fileUrl);
                         }
                       }}
                       variant="default"
@@ -169,7 +170,7 @@ export default function StudentResourcesPage() {
                         if (resource.fileKey) {
                           openFileLink(() => getResourceFileLinkAction(auth, resource.id, { download: true }), 'download');
                         } else if (resource.fileUrl) {
-                          window.open(resource.fileUrl, '_blank');
+                          openExternalUrl(resource.fileUrl);
                         }
                       }}
                       variant="outline"

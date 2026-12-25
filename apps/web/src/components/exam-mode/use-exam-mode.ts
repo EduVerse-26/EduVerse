@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { useServerAuth } from '@/lib/use-server-auth';
 import { startExamSessionAction, recordViolationAction } from '@/lib/exam-session-actions';
 import type { ExamKind, ExamSession, ViolationType } from '@/lib/exam-session-store';
+import { isNativeApp } from '@/lib/native';
 
 /** Elements inside a container with this attribute may copy/paste — but only text copied inside the exam. */
 export const CLIPBOARD_ZONE_ATTR = 'data-exam-clipboard';
@@ -233,7 +234,22 @@ export function useExamMode(opts: {
     window.addEventListener('dragover', block, true);
     window.addEventListener('beforeunload', onBeforeUnload);
 
+    // In the Android and iOS apps, leaving the app (home button, app switcher, notification)
+    // counts like switching tabs, even where the web view does not report it.
+    let removePause: (() => void) | undefined;
+    let disposed = false;
+    if (isNativeApp()) {
+      import('@capacitor/app').then(({ App }) =>
+        App.addListener('pause', () => violation('tab_switch')).then((h) => {
+          if (disposed) h.remove();
+          else removePause = () => h.remove();
+        })
+      );
+    }
+
     return () => {
+      disposed = true;
+      removePause?.();
       document.removeEventListener('fullscreenchange', onFsChange);
       document.removeEventListener('webkitfullscreenchange', onFsChange);
       document.removeEventListener('visibilitychange', onVisibility);

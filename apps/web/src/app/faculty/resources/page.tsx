@@ -7,6 +7,7 @@ import { getFacultyTeachingOptionsAction } from '@/lib/assessments-actions';
 import { useServerAuth } from '@/lib/use-server-auth';
 import { getResourceFileLinkAction } from '@/lib/file-link-actions';
 import { openFileLink } from '@/lib/open-file-link';
+import { openExternalUrl } from '@/lib/native';
 import { audienceLabel, YEAR_LABELS } from '@/lib/resource-audience';
 import { Users } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card';
@@ -115,7 +116,7 @@ export default function ResourcesPage() {
     if (resource.fileKey) {
       openFileLink(() => getResourceFileLinkAction(serverAuth, resource.id));
     } else if (resource.fileUrl) {
-      window.open(resource.fileUrl, '_blank', 'noopener,noreferrer');
+      openExternalUrl(resource.fileUrl);
     } else {
       toast.info('No file URL available to preview.');
     }
@@ -127,7 +128,7 @@ export default function ResourcesPage() {
       openFileLink(() => getResourceFileLinkAction(serverAuth, resource.id, { download: true }), 'download')
         .then(ok => { if (ok) toast.success(`Starting download: ${resource.fileName || resource.title}`); });
     } else if (resource.fileUrl) {
-      window.open(resource.fileUrl, '_blank');
+      openExternalUrl(resource.fileUrl);
     } else {
       toast.info('No downloadable file attached to this resource.');
     }

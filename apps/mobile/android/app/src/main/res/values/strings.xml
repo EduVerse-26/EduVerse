@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">EduVerse</string>
+    <string name="title_activity_main">EduVerse</string>
+    <string name="package_name">com.eduverse.app</string>
+    <string name="custom_url_scheme">com.eduverse.app</string>
+</resources>

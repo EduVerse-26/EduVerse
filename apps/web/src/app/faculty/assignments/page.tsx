@@ -30,6 +30,7 @@ import {
 } from '@/lib/assignment-actions';
 import { uploadAssignmentFile } from '@/lib/upload-assignment-file';
 import { openFileLink } from '@/lib/open-file-link';
+import { openExternalUrl } from '@/lib/native';
 import {
   CourseAudienceFields, AudienceBadge, ConfirmDialog, StatTile, fieldLabel, textareaCls,
   toLocalInput, fromLocalInput, formatWhen,
@@ -47,7 +48,7 @@ function blankAssignment(): Assignment {
 
 const openFile = (auth: Auth, key?: string, url?: string) => {
   if (key) openFileLink(() => getAssignmentFileLinkAction(auth, key));
-  else if (url) window.open(url, '_blank', 'noopener,noreferrer');
+  else if (url) openExternalUrl(url);
 };
 
 // ============================================================

@@ -15,8 +15,16 @@ if (!fs.existsSync(path.join(__dirname, '.env.local'))) {
   if (parsedEnv) updateInitialEnv(parsedEnv);
 }
 
+// Dev only: let a phone running the EduVerse app load this dev server over Wi-Fi
+// (npm run dev:lan, then EDUVERSE_URL=http://<this computer's IP>:3000 in apps/mobile).
+const lanAddresses = Object.values(require('os').networkInterfaces())
+  .flat()
+  .filter((a) => a && a.family === 'IPv4' && !a.internal)
+  .map((a) => a.address);
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  allowedDevOrigins: lanAddresses,
   transpilePackages: ['@eduverse/api', '@eduverse/types', '@eduverse/validation', '@eduverse/config', '@eduverse/utils'],
 };
 

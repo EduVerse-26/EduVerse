@@ -24,6 +24,7 @@ import { getInitials } from '@eduverse/utils';
 import type { NavItem } from '@eduverse/config';
 import { ADMIN_NAV, HOD_NAV, FACULTY_NAV, STUDENT_NAV, ROLES } from '@eduverse/config';
 import { useState } from 'react';
+import { hiddenInApp, useIsNativeApp } from '@/lib/native';
 
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   LayoutDashboard, Building2, UserCog, Users, GraduationCap, BookOpen,
@@ -51,6 +52,7 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expandedNav, setExpandedNav] = useState<string | null>(null);
+  const inApp = useIsNativeApp();
 
   // Route protection
   require('react').useEffect(() => {
@@ -91,7 +93,10 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
       case 'student': return STUDENT_NAV;
       default: return [];
     }
-  })();
+  })()
+    // The mobile apps leave out quizzes and coding exams (also from search)
+    .filter(item => !(inApp && hiddenInApp(item.href)))
+    .map(item => (inApp && item.children ? { ...item, children: item.children.filter(c => !hiddenInApp(c.href)) } : item));
 
   const searchActions: SearchAction[] = [
     { label: 'My Profile', hint: 'Account', icon: UserCircle, keywords: 'profile phone details', run: () => router.push(`/${viewRole}/profile`) },
@@ -122,7 +127,7 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex h-screen h-dvh overflow-hidden bg-background safe-x">
       {/* Mobile Backdrop */}
       {mobileOpen && (
         <div
@@ -134,7 +139,7 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
       {/* Persistent Left Sidebar - Uizard SaaS PM Style */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex flex-col bg-sidebar text-sidebar-foreground shadow-raised transition-all duration-300 ease-in-out lg:static lg:z-auto lg:my-3 lg:ml-3 lg:rounded-[28px]",
+          "safe-top safe-bottom fixed inset-y-0 left-0 z-50 flex flex-col bg-sidebar text-sidebar-foreground shadow-raised transition-all duration-300 ease-in-out lg:static lg:z-auto lg:my-3 lg:ml-3 lg:rounded-[28px]",
           sidebarCollapsed ? "w-[72px]" : "w-[260px]",
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
@@ -251,7 +256,7 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
 
           <button
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            className="flex items-center justify-center w-full h-9 rounded-full text-muted-foreground hover:text-foreground hover:shadow-raised-sm active:shadow-inset transition-all"
+            className="hidden lg:flex items-center justify-center w-full h-9 rounded-full text-muted-foreground hover:text-foreground hover:shadow-raised-sm active:shadow-inset transition-all"
             title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             <ChevronLeft className={cn("w-4 h-4 transition-transform duration-200", sidebarCollapsed && "rotate-180")} />
@@ -261,10 +266,10 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
       </aside>
 
       {/* Main Content Shell */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden safe-top">
         {/* Modern Top Header Bar */}
-        <header className="flex items-center justify-between h-[72px] px-6 md:px-8 bg-background/85 backdrop-blur-md z-10 shrink-0">
-          <div className="flex items-center gap-3">
+        <header className="flex items-center justify-between gap-2 h-16 sm:h-[72px] px-4 sm:px-6 md:px-8 bg-background/85 backdrop-blur-md z-10 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileOpen(true)}
               className="lg:hidden p-2 rounded-full bg-card shadow-raised-sm text-muted-foreground hover:text-foreground active:shadow-inset"
@@ -272,12 +277,12 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div>
-              <h1 className="text-xl font-semibold tracking-[-0.045em] text-foreground">{title}</h1>
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-xl font-semibold tracking-[-0.045em] text-foreground truncate">{title}</h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1 sm:gap-3 shrink-0">
             {/* Search: pages and actions of this dashboard (⌘K / Ctrl+K) */}
             <GlobalSearch navItems={navItems} iconFor={iconFor} actions={searchActions} />
 
@@ -288,7 +293,7 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
             <Button
               variant="ghost"
               size="icon"
-              className="rounded-full h-10 w-10 text-muted-foreground hover:text-foreground"
+              className="hidden sm:inline-flex rounded-full h-10 w-10 text-muted-foreground hover:text-foreground"
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
               title="Toggle theme"
             >
@@ -299,7 +304,7 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
             {/* User Dropdown Menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2.5 pl-3 pr-1 py-1 rounded-full transition-all hover:shadow-raised-sm active:shadow-inset">
+                <button className="flex items-center gap-2.5 pl-1 sm:pl-3 pr-1 py-1 rounded-full transition-all hover:shadow-raised-sm active:shadow-inset">
                   <div className="hidden sm:block text-right">
                     <p className="text-xs font-semibold leading-none text-foreground">{user?.name}</p>
                     <p className="text-[10px] text-muted-foreground mt-0.5">{roleLabel?.label}</p>
@@ -350,9 +355,19 @@ export function DashboardShell({ children, title }: DashboardShellProps) {
         </header>
 
         {/* Page Content Viewport */}
-        <main className="flex-1 overflow-y-auto px-6 pb-8 pt-2 md:px-8 bg-background">
+        <main className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 md:px-8 pt-2 pb-[calc(2rem+env(safe-area-inset-bottom))] bg-background">
           <div className="max-w-7xl mx-auto animate-fade-in">
-            {children}
+            {inApp && hiddenInApp(pathname) ? (
+              <div className="max-w-md mx-auto mt-16 text-center space-y-3 rounded-[28px] bg-card shadow-raised p-8">
+                <h2 className="text-lg font-semibold tracking-[-0.03em]">Open this on the website</h2>
+                <p className="text-sm text-muted-foreground">
+                  Quizzes and coding exams aren't available in the mobile app. Use EduVerse on a computer to take or manage them.
+                </p>
+                <Button onClick={() => router.push(`/${viewRole}`)} className="mt-2">Back to dashboard</Button>
+              </div>
+            ) : (
+              children
+            )}
           </div>
         </main>
       </div>

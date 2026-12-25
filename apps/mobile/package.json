@@ -1,0 +1,27 @@
+{
+  "name": "@eduverse/mobile",
+  "version": "0.0.1",
+  "private": true,
+  "description": "EduVerse Android and iOS apps (Capacitor shell around the EduVerse web app)",
+  "scripts": {
+    "sync": "cap sync",
+    "android": "cap sync android && cap open android",
+    "ios": "cap sync ios && cap open ios",
+    "run:android": "cap run android",
+    "run:ios": "cap run ios",
+    "type-check": "tsc -p ."
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/browser": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/keyboard": "^9.0.0",
+    "@capacitor/splash-screen": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "typescript": "^5.6.0"
+  }
+}

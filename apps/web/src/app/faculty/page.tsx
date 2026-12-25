@@ -15,6 +15,7 @@ import {
   BookOpen, ChevronRight, Clock, MapPin, CheckSquare, PlusCircle
 } from 'lucide-react';
 import Link from 'next/link';
+import { hiddenInApp, useIsNativeApp } from '@/lib/native';
 
 export default function FacultyDashboard() {
   const { user } = useAuth();
@@ -34,6 +35,7 @@ export default function FacultyDashboard() {
   const liveQuizzes = quizzes?.filter(q => q.isPublished && (!q.endTime || new Date(q.endTime).getTime() > now)).length || 0;
   const liveExams = codingExams?.filter(e => e.isPublished && (!e.endTime || new Date(e.endTime).getTime() > now)).length || 0;
 
+  const inApp = useIsNativeApp();
   const stats = [
     {
       label: 'Assignments',
@@ -45,6 +47,7 @@ export default function FacultyDashboard() {
       badgeVariant: 'warning' as const,
     },
     {
+      appHidden: true,
       label: 'Quizzes',
       value: quizzes?.length || 0,
       icon: HelpCircle,
@@ -54,6 +57,7 @@ export default function FacultyDashboard() {
       badgeVariant: 'outline' as const,
     },
     {
+      appHidden: true,
       label: 'Coding Tests',
       value: codingExams?.length || 0,
       icon: Code2,
@@ -99,7 +103,7 @@ export default function FacultyDashboard() {
 
       {/* Overview Stat Cards - Uizard PM Style */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat) => (
+        {stats.filter(stat => !(inApp && stat.appHidden)).map((stat) => (
           <Card key={stat.label} className="stat-card">
             <CardContent className="p-0">
               <div className="flex items-start justify-between">
@@ -193,7 +197,7 @@ export default function FacultyDashboard() {
                 { label: 'Build Quiz', href: '/faculty/quizzes', icon: HelpCircle, color: 'text-violet-600 dark:text-violet-400 bg-violet-500/10' },
                 { label: 'Coding Exam', href: '/faculty/coding-exams', icon: Code2, color: 'text-cyan-600 dark:text-cyan-400 bg-cyan-500/10' },
                 { label: 'Enter Marks', href: '/faculty/marks', icon: ClipboardCheck, color: 'text-amber-600 dark:text-amber-400 bg-amber-500/10' },
-              ].map((action) => (
+              ].filter(action => !(inApp && hiddenInApp(action.href))).map((action) => (
                 <Link
                   key={action.label}
                   href={action.href}

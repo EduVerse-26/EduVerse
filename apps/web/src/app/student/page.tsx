@@ -16,6 +16,7 @@ import { listAssignmentsAction } from '@/lib/assignment-actions';
 import { useServerAuth } from '@/lib/use-server-auth';
 import { useNotifications } from '@/lib/use-notifications';
 import { listAnnouncementsAction } from '@/lib/announcement-actions';
+import { hiddenInApp, useIsNativeApp } from '@/lib/native';
 
 export default function StudentDashboard() {
   const { auth, ready } = useServerAuth();
@@ -40,6 +41,7 @@ export default function StudentDashboard() {
   const firstName = (dash?.profile.name || '').split(' ')[0];
   const classLine = dash?.profile.academicYear ? `${YEAR_LABELS[dash.profile.academicYear]}${dash.profile.section ? ` • Section ${dash.profile.section}` : ''}` : '';
 
+  const inApp = useIsNativeApp();
   const stats = [
     {
       label: 'Overall Attendance',
@@ -60,6 +62,7 @@ export default function StudentDashboard() {
       badgeVariant: 'outline' as const,
     },
     {
+      appHidden: true,
       label: 'Tests To Take',
       value: dash?.upcomingTests ?? 0,
       icon: Code2,
@@ -106,7 +109,7 @@ export default function StudentDashboard() {
 
       {/* Overview Stat Cards - Uizard PM Style */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat) => (
+        {stats.filter(stat => !(inApp && stat.appHidden)).map((stat) => (
           <Card key={stat.label} className="stat-card">
             <CardContent className="p-0">
               <div className="flex items-start justify-between">
@@ -272,7 +275,7 @@ export default function StudentDashboard() {
             { label: 'Assignments', href: '/student/assignments', icon: FileText },
             { label: 'Coding Exams', href: '/student/coding-exams', icon: Code2 },
             { label: 'Performance', href: '/student/performance', icon: TrendingUp },
-          ].map((link) => (
+          ].filter(link => !(inApp && hiddenInApp(link.href))).map((link) => (
             <Link
               key={link.label}
               href={link.href}

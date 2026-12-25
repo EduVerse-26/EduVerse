@@ -3,6 +3,7 @@
   "private": true,
   "workspaces": [
     "apps/web",
+    "apps/mobile",
     "packages/*"
   ],
   "scripts": {
@@ -11,7 +12,10 @@
     "build": "turbo build",
     "lint": "turbo lint",
     "type-check": "turbo type-check",
-    "clean": "turbo clean"
+    "clean": "turbo clean",
+    "mobile:sync": "npm run sync --workspace=@eduverse/mobile",
+    "mobile:android": "npm run android --workspace=@eduverse/mobile",
+    "mobile:ios": "npm run ios --workspace=@eduverse/mobile"
   },
   "devDependencies": {
     "turbo": "^2.3.0",
