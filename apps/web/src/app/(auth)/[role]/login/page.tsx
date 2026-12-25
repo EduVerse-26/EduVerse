@@ -13,11 +13,40 @@ import { Label } from '@/components/ui/label';
 import { GraduationCap, Eye, EyeOff, ArrowRight, Sparkles, CheckCircle2, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 
+const ROLE_SHOWCASE: Record<string, { badge: string; heading: string; description: string; features: string[] }> = {
+  admin: {
+    badge: 'Admin portal',
+    heading: 'Run the whole campus from one place.',
+    description: 'Create departments, appoint HODs, manage every user account and send announcements across the institution.',
+    features: ['Departments', 'HOD management', 'User accounts', 'Campus announcements'],
+  },
+  hod: {
+    badge: 'HOD portal',
+    heading: 'Lead your department with clarity.',
+    description: 'Add students and faculty, allocate courses, build the timetable and spot at-risk students before it is too late.',
+    features: ['Students & faculty', 'Course allocation', 'Timetable builder', 'Performance & at-risk'],
+  },
+  faculty: {
+    badge: 'Faculty portal',
+    heading: 'Teach, assess and mentor with ease.',
+    description: 'Take attendance, run quizzes and coding exams, enter internal marks and share resources with your classes.',
+    features: ['Attendance', 'Quizzes & coding exams', 'Internal marks', 'Assignments & resources'],
+  },
+  student: {
+    badge: 'Student portal',
+    heading: 'Your classes, exams and progress in one view.',
+    description: 'Check your timetable and attendance, attempt quizzes and coding exams, submit assignments and track your performance.',
+    features: ['Timetable & attendance', 'Quizzes & coding exams', 'Assignments', 'My performance'],
+  },
+};
+
 export default function LoginPage() {
   const router = useRouter();
   const params = useParams();
   const currentRole = (params.role as string) || 'student';
-  const roleTitle = currentRole.charAt(0).toUpperCase() + currentRole.slice(1);
+  const roleTitle =
+    ROLES.find((r) => r.value === currentRole)?.label ?? currentRole.charAt(0).toUpperCase() + currentRole.slice(1);
+  const showcase = ROLE_SHOWCASE[currentRole] ?? ROLE_SHOWCASE.student;
   
   const { login } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
@@ -48,7 +77,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row gap-6 p-4 sm:p-6 bg-background text-foreground">
+    <div className="min-h-screen min-h-dvh flex flex-col lg:flex-row gap-6 p-4 sm:p-6 bg-background text-foreground safe-top safe-bottom safe-x">
       {/* Showcase panel */}
       <div className="hidden lg:flex lg:w-1/2 relative flex-col justify-between p-12 rounded-[32px] bg-card shadow-raised-lg overflow-hidden">
         {/* Soft clay shapes */}
@@ -69,16 +98,16 @@ export default function LoginPage() {
         <div className="relative z-10 my-auto py-12 max-w-lg">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-background shadow-inset-sm text-primary text-xs font-medium mb-7">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Next-gen academic management</span>
+            <span>{showcase.badge}</span>
           </div>
           <h2 className="text-5xl font-semibold tracking-[-0.06em] leading-[1.02] mb-5">
-            One calm workspace for your whole campus.
+            {showcase.heading}
           </h2>
           <p className="text-muted-foreground text-base leading-relaxed mb-9 max-w-md">
-            Attendance, timetables, assessments, counselling and meetings, together in one place for admins, HODs, faculty and students.
+            {showcase.description}
           </p>
           <div className="grid grid-cols-2 gap-3.5">
-            {['Real-time attendance', 'Coding exams', 'Course management', 'Student counselling'].map((feature) => (
+            {showcase.features.map((feature) => (
               <div key={feature} className="flex items-center gap-2.5 px-4 py-3 rounded-full bg-card shadow-raised-sm text-sm font-medium">
                 <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
                 <span>{feature}</span>
